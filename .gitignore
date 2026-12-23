@@ -1,0 +1,39 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Secrets, local state & credentials
+.env
+.env.*
+!.env.example
+.analyst_state.json
+*.pem
+*.key
+*.p12
+*.crt
+*credentials*.json
+
+# Local datasets, databases & exports
+*.sqlite
+*.sqlite3
+*.db
+*.duckdb
+*.duckdb.wal
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.parquet
+exports/
+
+# Logs, IDE, OS & local artifacts
+*.log
+.vscode/
+.idea/
+.gemini/
+.DS_Store
+Thumbs.db

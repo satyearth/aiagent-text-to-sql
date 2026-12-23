@@ -1,0 +1,10 @@
+openai
+duckdb
+pandas
+sqlglot
+streamlit
+plotly
+openpyxl
+pyarrow
+python-dotenv
+sqlalchemy
