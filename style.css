@@ -198,6 +198,16 @@ section[data-testid="stSidebar"][data-collapsed="true"] {
     margin: 0;
 }
 
+.brand-row svg {
+    width: 20px !important;
+    height: 20px !important;
+    min-width: 20px !important;
+    min-height: 20px !important;
+    flex-shrink: 0 !important;
+    display: block;
+    color: var(--text-primary);
+}
+
 .brand-name {
     font-size: 0.9375rem;
     font-weight: 600;
@@ -224,8 +234,16 @@ section[data-testid="stSidebar"][data-collapsed="true"] {
     transition: background-color 120ms ease;
 }
 
+[data-testid="stSidebar"] .st-key-active_chat_item .stButton > button,
 [data-testid="stSidebar"] [class*="st-key-chat_item_"] .stButton > button {
     font-weight: 400 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+[data-testid="stSidebar"] .st-key-active_chat_item .stButton > button {
+    font-weight: 500 !important;
 }
 
 [data-testid="stSidebar"] .stButton > button > div,
@@ -369,8 +387,8 @@ section[data-testid="stSidebar"][data-collapsed="true"] {
     font-weight: 400;
     line-height: 1.4;
     color: var(--text-muted) !important;
-    padding: 6px 8px 4px 8px;
-    margin-top: 2px;
+    padding: 8px 8px 4px 8px;
+    margin-top: 4px;
 }
 
 /* Pinned sidebar footer (Settings + Theme toggle) */
@@ -513,7 +531,7 @@ section[data-testid="stSidebar"][data-collapsed="true"] .st-key-sidebar_footer {
     min-height: 36px !important;
     height: 36px !important;
     padding: 0 12px !important;
-    max-width: min(360px, calc(100vw - 110px)) !important;
+    max-width: min(560px, calc(100vw - 110px)) !important;
     box-shadow: none !important;
 }
 
@@ -611,7 +629,7 @@ p.welcome-subtitle {
     background-color: var(--bg-composer) !important;
     border: 1px solid var(--border-strong) !important;
     border-radius: var(--radius-lg) !important;
-    padding: 10px 12px 8px 14px !important;
+    padding: 8px 12px 6px 14px !important;
     box-shadow: var(--composer-shadow) !important;
     transition: border-color 140ms ease;
     box-sizing: border-box !important;
@@ -867,15 +885,16 @@ p.welcome-subtitle {
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
-    padding-top: 8px !important;
-    padding-bottom: 6px !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
 }
 
 [data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) > [data-testid="stVerticalBlock"],
-[data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) [data-testid="stVerticalBlock"]:has(> .st-key-messages_stream),
+[data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) [data-testid="stVerticalBlock"]:has(.st-key-messages_stream),
+[data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) [data-testid="stLayoutWrapper"]:has(.st-key-messages_stream),
 [data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) [data-testid="stElementContainer"]:has(.st-key-messages_stream),
 [data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) [data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-messages_stream) {
-    flex: 1 1 auto !important;
+    flex: 1 1 0% !important;
     min-height: 0 !important;
     display: flex !important;
     flex-direction: column !important;
@@ -886,13 +905,20 @@ p.welcome-subtitle {
 .st-key-messages_stream {
     width: 100% !important;
     max-width: var(--content-max-width) !important;
-    flex: 1 1 auto !important;
+    flex: 1 1 0% !important;
     min-height: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     margin: 0 auto !important;
-    padding: 8px 6px 24px 6px !important;
+    padding: 8px 6px 20px 6px !important;
+    gap: 8px !important;
     box-sizing: border-box !important;
+}
+
+[data-testid="stLayoutWrapper"]:has(> .st-key-bottom_dock) {
+    flex: 0 0 auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
 }
 
 .st-key-bottom_dock {
@@ -901,7 +927,8 @@ p.welcome-subtitle {
     flex: 0 0 auto !important;
     margin: 0 auto !important;
     background: var(--bg-main) !important;
-    padding: 8px 0 2px 0 !important;
+    padding: 4px 0 0 0 !important;
+    gap: 0px !important;
     box-sizing: border-box !important;
 }
 
@@ -911,8 +938,9 @@ p.welcome-subtitle {
     text-align: center;
     font-size: 0.75rem; /* 12px */
     font-weight: 400;
+    line-height: 1.3;
     color: var(--text-muted);
-    padding: 6px 8px 2px 8px;
+    padding: 4px 8px 4px 8px;
     margin: 0 auto;
     pointer-events: none;
 }
@@ -1345,31 +1373,41 @@ body div[data-testid="stSelectbox"] div[data-baseweb="select"] svg {
 }
 
 /* Dialogs & Tabs */
-[data-testid="stDialog"] [role="dialog"],
-[data-testid="stDialog"] > div > div,
-[data-testid="stDialog"] > div > div > div {
+[data-testid="stDialog"] > div {
     background-color: var(--bg-surface) !important;
     color: var(--text-primary) !important;
-}
-
-[data-testid="stDialog"] [role="dialog"],
-[data-testid="stDialog"] > div > div {
     border: 1px solid var(--border-strong) !important;
     border-radius: var(--radius-lg) !important;
-    max-width: min(760px, 94vw) !important;
+    width: min(720px, 94vw) !important;
+    max-width: min(720px, 94vw) !important;
     max-height: 88dvh !important;
     overflow: hidden !important;
 }
 
 [data-testid="stDialog"] [role="dialog"] {
+    background-color: transparent !important;
+    color: var(--text-primary) !important;
+    border: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 88dvh !important;
+    overflow: hidden !important;
     display: flex !important;
     flex-direction: column !important;
+}
+
+[data-testid="stDialog"] [role="dialog"] > div {
+    background-color: transparent !important;
+    border: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
 }
 
 [data-testid="stDialog"] [role="dialog"] > div:last-child {
     overflow-y: auto !important;
     overflow-x: hidden !important;
-    max-height: calc(88dvh - 64px) !important;
+    max-height: calc(88dvh - 72px) !important;
     padding-bottom: 16px !important;
 }
 
