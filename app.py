@@ -303,298 +303,308 @@ def _attach_files(files, replace: bool = False) -> tuple[int, str]:
 
 
 # --- Dialogs: Data Sources & Settings ---
+SETTINGS_SECTIONS = ["AI providers", "Data sources", "Glossary", "Privacy", "Appearance", "Advanced"]
+
+
 @st.dialog("Data sources", width="medium")
 def _data_sources_dialog() -> None:
-    t_files, t_db = st.tabs(["Upload files", "Connect database"])
-    with t_files:
-        uploaded = st.file_uploader(
-            "CSV, TSV, Excel (.xlsx), Parquet, or JSON",
-            type=["csv", "tsv", "xlsx", "xls", "parquet", "json"],
-            accept_multiple_files=True,
-            key="dlg_upload",
-        )
-        replace_mode = st.checkbox("Replace existing uploaded datasets", value=False)
-        if st.button("Load files", type="primary", width="stretch", disabled=not uploaded):
-            count, err = _attach_files(uploaded, replace=replace_mode)
-            if err:
-                st.error(err)
-            else:
-                st.success(f"Loaded {count} table(s).")
-                st.rerun()
+    with st.container(key="ds_modal"):
+        t_files, t_db = st.tabs(["Upload files", "Connect database"])
+        with t_files:
+            uploaded = st.file_uploader(
+                "Upload dataset files",
+                type=["csv", "tsv", "xlsx", "xls", "parquet", "json"],
+                accept_multiple_files=True,
+                key="dlg_upload",
+            )
+            replace_mode = st.checkbox("Replace existing uploaded datasets", value=False)
+            if st.button("Load files", type="primary", width="stretch", disabled=not uploaded):
+                count, err = _attach_files(uploaded, replace=replace_mode)
+                if err:
+                    st.error(err)
+                else:
+                    st.success(f"Loaded {count} table(s).")
+                    st.rerun()
 
-    with t_db:
-        db_type = st.selectbox("Database", ["sqlite", "duckdb", "postgresql", "mysql", "mssql"])
-        cfg: dict = {}
-        if db_type in ("sqlite", "duckdb"):
-            cfg["path"] = st.text_input("Local file path (read-only)", placeholder="C:/data/sales.db")
-        else:
-            c1, c2 = st.columns([3, 1])
-            with c1:
-                cfg["host"] = st.text_input("Host", value="localhost")
-            with c2:
-                cfg["port"] = st.text_input("Port", value={"postgresql": "5432", "mysql": "3306", "mssql": "1433"}[db_type])
-            cfg["database"] = st.text_input("Database name")
-            cfg["username"] = st.text_input("Read-only username")
-            cfg["password"] = st.text_input("Password", type="password")
-            if db_type == "mssql":
-                cfg["odbc_driver"] = st.text_input("ODBC driver", value="ODBC Driver 17 for SQL Server")
-        st.caption("Databases open in read-only mode. Passwords are never saved to disk.")
-        if st.button("Test & connect", type="primary", width="stretch"):
-            try:
-                src = connect_external_db(db_type, cfg)
-                if st.session_state.db_source:
-                    close_source(st.session_state.db_source)
-                st.session_state.db_source = src
-                st.session_state.tables = {}
-                _rebuild_duckdb()
-                _bump_data_version()
-                st.session_state.active_table = src["tables"][0] if src["tables"] else ""
-                st.success(f"Connected to {src['label']} ({len(src['tables'])} table(s)).")
-                st.rerun()
-            except Exception as exc:
-                st.error(f"Connection failed: {redact_secrets(str(exc), cfg.get('password', ''))}")
+        with t_db:
+            db_type = st.selectbox("Database", ["sqlite", "duckdb", "postgresql", "mysql", "mssql"])
+            cfg: dict = {}
+            if db_type in ("sqlite", "duckdb"):
+                cfg["path"] = st.text_input("Local file path (read-only)", placeholder="C:/data/sales.db")
+            else:
+                c1, c2 = st.columns([3, 1])
+                with c1:
+                    cfg["host"] = st.text_input("Host", value="localhost")
+                with c2:
+                    cfg["port"] = st.text_input("Port", value={"postgresql": "5432", "mysql": "3306", "mssql": "1433"}[db_type])
+                cfg["database"] = st.text_input("Database name")
+                cfg["username"] = st.text_input("Read-only username")
+                cfg["password"] = st.text_input("Password", type="password")
+                if db_type == "mssql":
+                    cfg["odbc_driver"] = st.text_input("ODBC driver", value="ODBC Driver 17 for SQL Server")
+            st.caption("Databases open in read-only mode. Passwords are never saved to disk.")
+            if st.button("Test & connect", type="primary", width="stretch"):
+                try:
+                    src = connect_external_db(db_type, cfg)
+                    if st.session_state.db_source:
+                        close_source(st.session_state.db_source)
+                    st.session_state.db_source = src
+                    st.session_state.tables = {}
+                    _rebuild_duckdb()
+                    _bump_data_version()
+                    st.session_state.active_table = src["tables"][0] if src["tables"] else ""
+                    st.success(f"Connected to {src['label']} ({len(src['tables'])} table(s)).")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Connection failed: {redact_secrets(str(exc), cfg.get('password', ''))}")
 
 
 @st.dialog("Settings", width="large")
 def _settings_dialog() -> None:
-    tab_ai, tab_data, tab_glos, tab_priv, tab_app, tab_adv = st.tabs(
-        ["AI providers", "Data sources", "Glossary", "Privacy", "Appearance", "Advanced"]
-    )
-
-    with tab_ai:
-        pid = st.selectbox(
-            "Provider",
-            PROVIDER_IDS,
-            index=PROVIDER_IDS.index(st.session_state.provider_id),
-            format_func=lambda k: PROVIDERS[k]["name"],
-            key="set_provider",
-        )
-        if pid != st.session_state.provider_id:
-            st.session_state.provider_id = pid
-            st.session_state.active_model = get_provider_saved_model(pid)
-            save_active_selection(pid, st.session_state.active_model)
-            st.rerun()
-
-        spec = get_provider_spec(pid)
-        key_state = f"key_in_{pid}"
-        if st.session_state.pop("clear_key_widget", False):
-            st.session_state[key_state] = ""
-        if key_state not in st.session_state:
-            st.session_state[key_state] = get_provider_api_key(pid)
-
-        api_key = st.text_input(
-            f"{spec['name']} API key" + (" (optional)" if not spec["requires_key"] else ""),
-            type="password",
-            key=key_state,
-            placeholder="Optional for local endpoints" if not spec["requires_key"] else "Enter API key",
-            help=f"Stored locally in .env under {spec['key_env']}. Never shared with other providers.",
-        )
-        saved_exists = has_saved_env_value(spec["key_env"])
-        c1, c2 = st.columns(2)
-        with c1:
-            if st.button("Save key", width="stretch"):
-                if api_key.strip():
-                    save_env_value(spec["key_env"], api_key)
-                    st.success("Saved locally in .env.")
-                else:
-                    st.warning("Enter a key first.")
-        with c2:
-            if st.button("Remove key", width="stretch", disabled=not saved_exists):
-                remove_env_value(spec["key_env"])
-                st.session_state.clear_key_widget = True
-                st.session_state.provider_models[pid] = []
-                st.session_state.provider_model_hash[pid] = ""
-                st.rerun()
-
-        with st.expander("Endpoint & model options"):
-            base_url = st.text_input(
-                "Base URL",
-                value=get_provider_base_url(pid),
-                placeholder=spec["base_url"] or "https://your-endpoint/v1",
-                key=f"url_in_{pid}",
-            ).strip()
-            if base_url != get_provider_base_url(pid):
-                save_env_value(spec["url_env"], base_url) if base_url else remove_env_value(spec["url_env"])
-            manual_model = st.text_input(
-                "Manual model ID",
-                value=st.session_state.active_model,
-                placeholder="org/model-id",
-                key=f"man_mod_{pid}",
-            ).strip()
-            if manual_model and manual_model != st.session_state.active_model:
-                st.session_state.active_model = manual_model
-                save_active_selection(pid, manual_model)
-
-        base_url = get_provider_base_url(pid)
-        c3, c4 = st.columns(2)
-        with c3:
-            if st.button("Refresh models", width="stretch"):
-                with st.spinner("Fetching models..."):
-                    _refresh_provider_models(pid, api_key, base_url, force=True)
-        with c4:
-            if st.button("Test connection", width="stretch"):
-                with st.spinner("Testing..."):
-                    ok, msg = test_connection(pid, api_key, base_url, st.session_state.active_model)
-                st.success(msg) if ok else st.error(msg)
-
-        err = st.session_state.provider_model_err.get(pid, "")
-        if err:
-            st.warning(err)
-
-    with tab_data:
-        if st.session_state.db_source:
-            st.write(f"Connected database: **{st.session_state.db_source['label']}** ({st.session_state.db_source['dialect'].upper()}, read-only)")
-            st.caption(f"{len(st.session_state.db_source['tables'])} table(s) discovered.")
-        elif st.session_state.tables:
-            st.write(f"**{len(st.session_state.tables)}** uploaded table(s) loaded in DuckDB:")
-            for t, df in st.session_state.tables.items():
-                st.caption(f"• {t} — {len(df):,} rows × {len(df.columns)} cols")
-        else:
-            st.caption("No datasets or databases connected.")
-        if st.button("Manage data sources", width="stretch"):
-            st.session_state.open_data_sources_dlg = True
-            st.rerun()
-
-    with tab_glos:
-        scope = _source_scope_id()
-        st.caption(f"Scoped to: {scope}")
-        entries = list(st.session_state.glossaries.get(scope, []))
-        if entries:
-            for gi, g_item in enumerate(entries):
-                c_txt, c_del = st.columns([3.3, 1.4], vertical_alignment="center")
-                with c_txt:
-                    line = f"**{g_item['term']}**" + (f" = `{g_item['expression']}`" if g_item.get("expression") else "")
-                    st.markdown(line)
-                    if g_item.get("description"):
-                        st.caption(g_item["description"])
-                with c_del:
-                    if st.button("Remove", key=f"del_g_{gi}", width="stretch"):
-                        entries.pop(gi)
-                        st.session_state.glossaries[scope] = entries
-                        _persist()
-                        st.rerun()
-        else:
-            st.caption("No business glossary terms defined for this data source yet.")
-
-        g_term = st.text_input("Term", placeholder="e.g. Net Revenue", key="g_term_in")
-        g_expr = st.text_input("SQL expression (optional)", placeholder="e.g. SUM(net_amount)", key="g_expr_in")
-        g_date = st.text_input("Preferred date column (optional)", placeholder="e.g. order_date", key="g_date_in")
-        g_desc = st.text_input("Description (optional)", placeholder="Business definition", key="g_desc_in")
-        if st.button("Add glossary term", width="stretch"):
-            if not g_term.strip():
-                st.warning("Enter a term name.")
-            else:
-                dialect_now = st.session_state.db_source["dialect"] if st.session_state.db_source else "duckdb"
-                valid_expr = True
-                if g_expr.strip():
-                    ok, msg_or_expr = validate_glossary_expression(g_expr, dialect=dialect_now)
-                    if not ok:
-                        st.error(msg_or_expr)
-                        valid_expr = False
-                    clean_expr = msg_or_expr
-                else:
-                    clean_expr = ""
-                if valid_expr:
-                    entries.append(
-                        {
-                            "term": g_term.strip(),
-                            "expression": clean_expr,
-                            "preferred_date_col": g_date.strip(),
-                            "description": g_desc.strip(),
-                        }
-                    )
-                    st.session_state.glossaries[scope] = entries
-                    _persist()
-                    st.success(f"Added '{g_term.strip()}'.")
+    with st.container(key="settings_modal"):
+        nav_col, body_col = st.columns([1.05, 2.95], gap="medium")
+        with nav_col:
+            section = st.radio(
+                "Settings sections",
+                SETTINGS_SECTIONS,
+                key="settings_nav_section",
+                label_visibility="collapsed",
+            )
+        with body_col:
+            if section == "AI providers":
+                pid = st.selectbox(
+                    "Provider",
+                    PROVIDER_IDS,
+                    index=PROVIDER_IDS.index(st.session_state.provider_id),
+                    format_func=lambda k: PROVIDERS[k]["name"],
+                    key="set_provider",
+                )
+                if pid != st.session_state.provider_id:
+                    st.session_state.provider_id = pid
+                    st.session_state.active_model = get_provider_saved_model(pid)
+                    save_active_selection(pid, st.session_state.active_model)
                     st.rerun()
 
-    with tab_priv:
-        st.caption(
-            "When schema sharing is enabled, external AI providers receive your question and relevant schema metadata. "
-            "Raw sample values and query result rows stay local unless explicitly enabled below."
-        )
-        s_schema = st.checkbox("Share schema metadata (tables, columns, types, keys)", value=st.session_state.privacy["share_schema"])
-        s_samples = st.checkbox("Share up to 3 sample values per column", value=st.session_state.privacy["share_samples"])
-        s_results = st.checkbox(
-            "Share query result rows with AI for explanations",
-            value=st.session_state.privacy["share_results"],
-            help="When off, deterministic local summaries are used instead of sending rows to AI providers.",
-        )
-        if (
-            s_schema != st.session_state.privacy["share_schema"]
-            or s_samples != st.session_state.privacy["share_samples"]
-            or s_results != st.session_state.privacy["share_results"]
-        ):
-            st.session_state.privacy = {
-                "share_schema": s_schema,
-                "share_samples": s_samples,
-                "share_results": s_results,
-            }
-            _persist()
-        if st.button("Clear all conversation history", width="stretch"):
-            st.session_state.conversations = {}
-            _create_new_chat()
-            st.rerun()
+                spec = get_provider_spec(pid)
+                key_state = f"key_in_{pid}"
+                if st.session_state.pop("clear_key_widget", False):
+                    st.session_state[key_state] = ""
+                if key_state not in st.session_state:
+                    st.session_state[key_state] = get_provider_api_key(pid)
 
-    with tab_app:
-        theme_pick = st.radio(
-            "Theme",
-            ["dark", "light"],
-            index=0 if st.session_state.theme == "dark" else 1,
-            format_func=lambda t: "Dark (#121210)" if t == "dark" else "Light (#F7F6F2)",
-            horizontal=True,
-        )
-        if theme_pick != st.session_state.theme:
-            st.session_state.theme = theme_pick
-            st.session_state.reopen_settings_dlg = True
-            _persist()
-            st.rerun()
+                api_key = st.text_input(
+                    f"{spec['name']} API key" + (" (optional)" if not spec["requires_key"] else ""),
+                    type="password",
+                    key=key_state,
+                    placeholder="Optional for local endpoints" if not spec["requires_key"] else "Enter API key",
+                    help=f"Stored locally in .env under {spec['key_env']}. Never shared with other providers.",
+                )
+                saved_exists = has_saved_env_value(spec["key_env"])
+                c1, c2 = st.columns(2, gap="small")
+                with c1:
+                    if st.button("Save key", type="primary", key="btn_save_key", width="stretch"):
+                        if api_key.strip():
+                            save_env_value(spec["key_env"], api_key)
+                            st.success("Saved locally in .env.")
+                        else:
+                            st.warning("Enter a key first.")
+                with c2:
+                    if st.button("Remove key", key="btn_remove_key", width="stretch", disabled=not saved_exists):
+                        remove_env_value(spec["key_env"])
+                        st.session_state.clear_key_widget = True
+                        st.session_state.provider_models[pid] = []
+                        st.session_state.provider_model_hash[pid] = ""
+                        st.rerun()
 
-    with tab_adv:
-        qs = dict(st.session_state.query_settings)
-        en_cache = st.checkbox("Enable bounded local query cache (DuckDB/SQLite)", value=bool(qs.get("enable_cache", True)))
-        rem_ttl = st.number_input(
-            "Remote DB cache TTL (seconds; 0 = disabled)",
-            min_value=0,
-            max_value=300,
-            value=int(qs.get("remote_cache_ttl", 0)),
-            step=15,
-        )
-        max_tbls = st.number_input(
-            "Max linked schema tables per query",
-            min_value=3,
-            max_value=30,
-            value=int(qs.get("max_schema_tables", 8)),
-            step=1,
-        )
-        run_exp = st.checkbox(
-            "Inspect non-executing EXPLAIN plan on complex queries",
-            value=bool(qs.get("run_explain", True)),
-        )
-        if (
-            en_cache != qs.get("enable_cache")
-            or int(rem_ttl) != qs.get("remote_cache_ttl")
-            or int(max_tbls) != qs.get("max_schema_tables")
-            or run_exp != qs.get("run_explain")
-        ):
-            st.session_state.query_settings = {
-                "enable_cache": en_cache,
-                "remote_cache_ttl": int(rem_ttl),
-                "max_schema_tables": int(max_tbls),
-                "run_explain": run_exp,
-            }
-            _persist()
+                with st.expander("Endpoint & model options"):
+                    base_url = st.text_input(
+                        "Base URL",
+                        value=get_provider_base_url(pid),
+                        placeholder=spec["base_url"] or "https://your-endpoint/v1",
+                        key=f"url_in_{pid}",
+                    ).strip()
+                    if base_url != get_provider_base_url(pid):
+                        save_env_value(spec["url_env"], base_url) if base_url else remove_env_value(spec["url_env"])
+                    manual_model = st.text_input(
+                        "Manual model ID",
+                        value=st.session_state.active_model,
+                        placeholder="org/model-id",
+                        key=f"man_mod_{pid}",
+                    ).strip()
+                    if manual_model and manual_model != st.session_state.active_model:
+                        st.session_state.active_model = manual_model
+                        save_active_selection(pid, manual_model)
 
-        cstats = QUERY_CACHE.stats()
-        st.caption(
-            f"Query cache: {cstats['entries']} entries · {cstats['bytes'] // 1024} KB · "
-            f"{cstats['hits']} hit(s) / {cstats['misses']} miss(es)"
-        )
-        if st.button("Clear local caches", width="stretch"):
-            QUERY_CACHE.clear()
-            SCHEMA_CACHE.clear()
-            _cached_list_models.clear()
-            st.success("Cleared query, schema, and model caches.")
+                base_url = get_provider_base_url(pid)
+                c3, c4 = st.columns(2, gap="small")
+                with c3:
+                    if st.button("Refresh models", width="stretch"):
+                        with st.spinner("Fetching models..."):
+                            _refresh_provider_models(pid, api_key, base_url, force=True)
+                with c4:
+                    if st.button("Test connection", width="stretch"):
+                        with st.spinner("Testing..."):
+                            ok, msg = test_connection(pid, api_key, base_url, st.session_state.active_model)
+                        st.success(msg) if ok else st.error(msg)
+
+                err = st.session_state.provider_model_err.get(pid, "")
+                if err:
+                    st.warning(err)
+
+            elif section == "Data sources":
+                if st.session_state.db_source:
+                    st.write(f"Connected database: **{st.session_state.db_source['label']}** ({st.session_state.db_source['dialect'].upper()}, read-only)")
+                    st.caption(f"{len(st.session_state.db_source['tables'])} table(s) discovered.")
+                elif st.session_state.tables:
+                    st.write(f"**{len(st.session_state.tables)}** uploaded table(s) loaded in DuckDB:")
+                    for t, df in st.session_state.tables.items():
+                        st.caption(f"• {t} — {len(df):,} rows × {len(df.columns)} cols")
+                else:
+                    st.caption("No datasets or databases connected.")
+                if st.button("Manage data sources", width="stretch"):
+                    st.session_state.open_data_sources_dlg = True
+                    st.rerun()
+
+            elif section == "Glossary":
+                scope = _source_scope_id()
+                st.caption(f"Scoped to: {scope}")
+                entries = list(st.session_state.glossaries.get(scope, []))
+                if entries:
+                    for gi, g_item in enumerate(entries):
+                        c_txt, c_del = st.columns([3.3, 1.4], vertical_alignment="center")
+                        with c_txt:
+                            line = f"**{g_item['term']}**" + (f" = `{g_item['expression']}`" if g_item.get("expression") else "")
+                            st.markdown(line)
+                            if g_item.get("description"):
+                                st.caption(g_item["description"])
+                        with c_del:
+                            if st.button("Remove", key=f"del_g_{gi}", width="stretch"):
+                                entries.pop(gi)
+                                st.session_state.glossaries[scope] = entries
+                                _persist()
+                                st.rerun()
+                else:
+                    st.caption("No business glossary terms defined for this data source yet.")
+
+                g_term = st.text_input("Term", placeholder="e.g. Net Revenue", key="g_term_in")
+                g_expr = st.text_input("SQL expression (optional)", placeholder="e.g. SUM(net_amount)", key="g_expr_in")
+                g_date = st.text_input("Preferred date column (optional)", placeholder="e.g. order_date", key="g_date_in")
+                g_desc = st.text_input("Description (optional)", placeholder="Business definition", key="g_desc_in")
+                if st.button("Add glossary term", width="stretch"):
+                    if not g_term.strip():
+                        st.warning("Enter a term name.")
+                    else:
+                        dialect_now = st.session_state.db_source["dialect"] if st.session_state.db_source else "duckdb"
+                        valid_expr = True
+                        if g_expr.strip():
+                            ok, msg_or_expr = validate_glossary_expression(g_expr, dialect=dialect_now)
+                            if not ok:
+                                st.error(msg_or_expr)
+                                valid_expr = False
+                            clean_expr = msg_or_expr
+                        else:
+                            clean_expr = ""
+                        if valid_expr:
+                            entries.append(
+                                {
+                                    "term": g_term.strip(),
+                                    "expression": clean_expr,
+                                    "preferred_date_col": g_date.strip(),
+                                    "description": g_desc.strip(),
+                                }
+                            )
+                            st.session_state.glossaries[scope] = entries
+                            _persist()
+                            st.success(f"Added '{g_term.strip()}'.")
+                            st.rerun()
+
+            elif section == "Privacy":
+                st.caption(
+                    "When schema sharing is enabled, external AI providers receive your question and relevant schema metadata. "
+                    "Raw sample values and query result rows stay local unless explicitly enabled below."
+                )
+                s_schema = st.checkbox("Share schema metadata (tables, columns, types, keys)", value=st.session_state.privacy["share_schema"])
+                s_samples = st.checkbox("Share up to 3 sample values per column", value=st.session_state.privacy["share_samples"])
+                s_results = st.checkbox(
+                    "Share query result rows with AI for explanations",
+                    value=st.session_state.privacy["share_results"],
+                    help="When off, deterministic local summaries are used instead of sending rows to AI providers.",
+                )
+                if (
+                    s_schema != st.session_state.privacy["share_schema"]
+                    or s_samples != st.session_state.privacy["share_samples"]
+                    or s_results != st.session_state.privacy["share_results"]
+                ):
+                    st.session_state.privacy = {
+                        "share_schema": s_schema,
+                        "share_samples": s_samples,
+                        "share_results": s_results,
+                    }
+                    _persist()
+                if st.button("Clear all conversation history", width="stretch"):
+                    st.session_state.conversations = {}
+                    _create_new_chat()
+                    st.rerun()
+
+            elif section == "Appearance":
+                theme_pick = st.radio(
+                    "Theme",
+                    ["dark", "light"],
+                    index=0 if st.session_state.theme == "dark" else 1,
+                    format_func=lambda t: "Dark (#121210)" if t == "dark" else "Light (#F7F6F2)",
+                    horizontal=True,
+                )
+                if theme_pick != st.session_state.theme:
+                    st.session_state.theme = theme_pick
+                    st.session_state.reopen_settings_dlg = True
+                    _persist()
+                    st.rerun()
+
+            elif section == "Advanced":
+                qs = dict(st.session_state.query_settings)
+                en_cache = st.checkbox("Enable bounded local query cache (DuckDB/SQLite)", value=bool(qs.get("enable_cache", True)))
+                rem_ttl = st.number_input(
+                    "Remote DB cache TTL (seconds; 0 = disabled)",
+                    min_value=0,
+                    max_value=300,
+                    value=int(qs.get("remote_cache_ttl", 0)),
+                    step=15,
+                )
+                max_tbls = st.number_input(
+                    "Max linked schema tables per query",
+                    min_value=3,
+                    max_value=30,
+                    value=int(qs.get("max_schema_tables", 8)),
+                    step=1,
+                )
+                run_exp = st.checkbox(
+                    "Inspect non-executing EXPLAIN plan on complex queries",
+                    value=bool(qs.get("run_explain", True)),
+                )
+                if (
+                    en_cache != qs.get("enable_cache")
+                    or int(rem_ttl) != qs.get("remote_cache_ttl")
+                    or int(max_tbls) != qs.get("max_schema_tables")
+                    or run_exp != qs.get("run_explain")
+                ):
+                    st.session_state.query_settings = {
+                        "enable_cache": en_cache,
+                        "remote_cache_ttl": int(rem_ttl),
+                        "max_schema_tables": int(max_tbls),
+                        "run_explain": run_exp,
+                    }
+                    _persist()
+
+                cstats = QUERY_CACHE.stats()
+                st.caption(
+                    f"Query cache: {cstats['entries']} entries · {cstats['bytes'] // 1024} KB · "
+                    f"{cstats['hits']} hit(s) / {cstats['misses']} miss(es)"
+                )
+                if st.button("Clear local caches", width="stretch"):
+                    QUERY_CACHE.clear()
+                    SCHEMA_CACHE.clear()
+                    _cached_list_models.clear()
+                    st.success("Cleared query, schema, and model caches.")
 
 
 def _render_table(df: pd.DataFrame, max_rows: int = 200) -> None:
@@ -668,6 +678,55 @@ def _is_redundant_scalar_insight(insight: str, kpis: list[dict]) -> bool:
     return False
 
 
+def _render_actions(msg: dict, idx: int, cid: str, df, fig, con, allowed_tables: set[str], dialect: str, show_run_sql: bool) -> None:
+    with st.container(horizontal=True, gap="small"):
+        if show_run_sql and msg.get("sql") and not msg.get("executed", False) and con is not None:
+            if st.button("Run SQL", icon=":material/play_arrow:", type="primary", key=f"run_sql_{cid}_{idx}"):
+                run_res = execute_generated_sql(con, msg["sql"], allowed_tables, dialect=dialect)
+                if run_res.get("success"):
+                    msg.update(run_res)
+                else:
+                    msg["error"] = run_res.get("error", "Execution failed.")
+                    msg["error_type"] = "sql"
+                _persist()
+                st.rerun()
+        with st.popover("Copy", icon=":material/content_copy:"):
+            st.code(msg.get("sql") or msg.get("insight") or "", language="sql" if msg.get("sql") else "markdown")
+        with st.popover("Export", icon=":material/download:"):
+            if isinstance(df, pd.DataFrame) and not df.empty:
+                st.download_button("CSV", df_to_csv_bytes(df), f"results_{idx+1}.csv", "text/csv", key=f"csv_{cid}_{idx}", width="stretch")
+                st.download_button("Excel", df_to_excel_bytes(df), f"results_{idx+1}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{cid}_{idx}", width="stretch")
+            if msg.get("sql"):
+                st.download_button("SQL", msg["sql"].encode("utf-8"), f"query_{idx+1}.sql", "text/sql", key=f"sql_{cid}_{idx}", width="stretch")
+            if fig is not None:
+                st.download_button("Chart (HTML)", fig_to_html_bytes(fig), f"chart_{idx+1}.html", "text/html", key=f"html_{cid}_{idx}", width="stretch")
+
+
+def _render_details_expander(msg: dict) -> None:
+    detail_notes = (
+        msg.get("assumptions")
+        or msg.get("warnings")
+        or (msg.get("verification") or {}).get("notes")
+        or msg.get("plan_notes")
+        or msg.get("steps")
+    )
+    if detail_notes:
+        with st.expander("Details & checks", expanded=False):
+            for s in msg.get("steps", []):
+                st.caption(f"• {s}")
+            for a in msg.get("assumptions", []):
+                st.caption(f"Assumption: {a}")
+            for w in msg.get("warnings", []):
+                st.caption(f"Warning: {w}")
+            for vn in (msg.get("verification") or {}).get("notes", []):
+                st.caption(f"Result check: {vn}")
+            tu = msg.get("token_usage") or {}
+            if msg.get("ai_calls") or tu.get("total_tokens"):
+                st.caption(f"AI calls: {msg.get('ai_calls', 0)} · Tokens: {tu.get('total_tokens', 0):,}")
+            if msg.get("plan_notes"):
+                st.code(msg["plan_notes"], language="text")
+
+
 def _render_assistant(msg: dict, idx: int, con, allowed_tables: set[str], dialect: str) -> None:
     cid = st.session_state.active_conv_id
     theme = st.session_state.theme
@@ -708,29 +767,31 @@ def _render_assistant(msg: dict, idx: int, con, allowed_tables: set[str], dialec
     rendered = False
     df = msg.get("df")
     kpis = msg.get("kpis") or []
+    insight_text = msg.get("insight") or ""
     has_scalar_kpi = bool(kpis) and isinstance(df, pd.DataFrame) and len(df) == 1 and len(df.columns) <= 5
+    is_sql_only = bool(msg.get("sql")) and not msg.get("executed", False)
+
+    if is_sql_only:
+        # Generate SQL mode: concise note -> clean SQL block -> compact validation status -> actions -> collapsed details
+        if insight_text:
+            st.markdown(insight_text)
+        st.code(msg["sql"], language="sql")
+        warn_n = len(msg.get("warnings") or [])
+        status_cls = "sql-status--warn" if warn_n else "sql-status--ok"
+        status_txt = f"{warn_n} warning{'s' if warn_n != 1 else ''} · Review before running" if warn_n else "Validated read-only SQL"
+        st.markdown(f'<div class="sql-status {status_cls}">{html.escape(status_txt)}</div>', unsafe_allow_html=True)
+        _render_actions(msg, idx, cid, df, None, con, allowed_tables, dialect, show_run_sql=True)
+        _render_details_expander(msg)
+        return
+
+    # Auto mode: KPI/insight -> chart/table -> compact execution metadata -> actions -> collapsed SQL & details
     if kpis:
         _render_kpis(kpis)
         rendered = True
 
-    insight_text = msg.get("insight") or ""
     if insight_text and not (has_scalar_kpi and _is_redundant_scalar_insight(insight_text, kpis)):
         st.markdown(insight_text)
         rendered = True
-
-    meta_parts = []
-    if msg.get("executed") and msg.get("row_count") is not None:
-        rc = msg["row_count"]
-        meta_parts.append(f"{rc:,}{'+' if msg.get('truncated') else ''} row{'s' if rc != 1 else ''}")
-    if msg.get("cached"):
-        meta_parts.append("cached")
-    elif msg.get("exec_ms") is not None:
-        meta_parts.append(f"{msg['exec_ms']:.1f} ms")
-    if msg.get("retries", 0) > 0:
-        n = msg["retries"]
-        meta_parts.append(f"Auto-corrected ({n} {'retry' if n == 1 else 'retries'})")
-    if meta_parts:
-        st.markdown(f'<div class="meta-caption">{" · ".join(meta_parts)}</div>', unsafe_allow_html=True)
 
     fig = None
     if isinstance(df, pd.DataFrame) and len(df) >= 2:
@@ -766,76 +827,49 @@ def _render_assistant(msg: dict, idx: int, con, allowed_tables: set[str], dialec
     queries = msg.get("queries")
     if queries:
         rendered = True
-        with st.expander(f"SQL queries & results ({len(queries)})"):
+        with st.expander(f"SQL queries & results ({len(queries)})", expanded=False):
             for q_item in queries:
                 st.markdown(f"**{q_item['title']}**")
                 st.code(q_item["sql"], language="sql")
                 qdf = q_item.get("df")
                 if isinstance(qdf, pd.DataFrame) and not qdf.empty:
                     _render_table(qdf)
-    else:
-        if isinstance(df, pd.DataFrame):
-            with st.expander("Result table", expanded=len(df) <= 20 and fig is None and not has_scalar_kpi):
-                if df.empty:
-                    st.info("Query returned 0 rows.")
-                else:
-                    if msg.get("truncated"):
-                        st.caption(f"Showing first {MAX_ROWS:,} rows (results truncated).")
-                    _render_table(df)
-            rendered = True
-        if msg.get("sql"):
-            with st.expander("SQL query", expanded=not msg.get("executed", True)):
-                st.code(msg["sql"], language="sql")
-            rendered = True
-
-    # Progressive disclosure: assumptions, warnings, verification, query plan, token usage
-    detail_notes = (
-        msg.get("assumptions")
-        or msg.get("warnings")
-        or (msg.get("verification") or {}).get("notes")
-        or msg.get("plan_notes")
-        or msg.get("steps")
-    )
-    if detail_notes:
-        with st.expander("Details & checks"):
-            for s in msg.get("steps", []):
-                st.caption(f"• {s}")
-            for a in msg.get("assumptions", []):
-                st.caption(f"Assumption: {a}")
-            for w in msg.get("warnings", []):
-                st.caption(f"Warning: {w}")
-            for vn in (msg.get("verification") or {}).get("notes", []):
-                st.caption(f"Result check: {vn}")
-            tu = msg.get("token_usage") or {}
-            if msg.get("ai_calls") or tu.get("total_tokens"):
-                st.caption(f"AI calls: {msg.get('ai_calls', 0)} · Tokens: {tu.get('total_tokens', 0):,}")
-            if msg.get("plan_notes"):
-                st.code(msg["plan_notes"], language="text")
-
-    with st.container(horizontal=True, gap="small"):
-        if msg.get("sql") and not msg.get("executed", False) and con is not None:
-            if st.button("Run SQL", icon=":material/play_arrow:", type="primary", key=f"run_sql_{cid}_{idx}"):
-                run_res = execute_generated_sql(con, msg["sql"], allowed_tables, dialect=dialect)
-                if run_res.get("success"):
-                    msg.update(run_res)
-                else:
-                    msg["error"] = run_res.get("error", "Execution failed.")
-                    msg["error_type"] = "sql"
-                _persist()
-                st.rerun()
-        if rendered:
-            with st.popover("Copy", icon=":material/content_copy:"):
-                st.code(msg.get("sql") or msg.get("insight") or "", language="sql" if msg.get("sql") else "markdown")
-            with st.popover("Export", icon=":material/download:"):
-                if isinstance(df, pd.DataFrame) and not df.empty:
-                    st.download_button("CSV", df_to_csv_bytes(df), f"results_{idx+1}.csv", "text/csv", key=f"csv_{cid}_{idx}", width="stretch")
-                    st.download_button("Excel", df_to_excel_bytes(df), f"results_{idx+1}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key=f"xlsx_{cid}_{idx}", width="stretch")
-                if msg.get("sql"):
-                    st.download_button("SQL", msg["sql"].encode("utf-8"), f"query_{idx+1}.sql", "text/sql", key=f"sql_{cid}_{idx}", width="stretch")
-                if fig is not None:
-                    st.download_button("Chart (HTML)", fig_to_html_bytes(fig), f"chart_{idx+1}.html", "text/html", key=f"html_{cid}_{idx}", width="stretch")
+    elif isinstance(df, pd.DataFrame):
+        if df.empty:
+            st.info("Query returned 0 rows.")
+        elif len(df) <= 20 and fig is None and not has_scalar_kpi:
+            if msg.get("truncated"):
+                st.caption(f"Showing first {MAX_ROWS:,} rows (results truncated).")
+            _render_table(df)
         else:
-            st.warning("No response was generated. Try rephrasing your question or checking Settings.")
+            with st.expander("Result table", expanded=False):
+                if msg.get("truncated"):
+                    st.caption(f"Showing first {MAX_ROWS:,} rows (results truncated).")
+                _render_table(df)
+        rendered = True
+
+    meta_parts = []
+    if msg.get("executed") and msg.get("row_count") is not None:
+        rc = msg["row_count"]
+        meta_parts.append(f"{rc:,}{'+' if msg.get('truncated') else ''} row{'s' if rc != 1 else ''}")
+    if msg.get("cached"):
+        meta_parts.append("cached")
+    elif msg.get("exec_ms") is not None:
+        meta_parts.append(f"{msg['exec_ms']:.1f} ms")
+    if msg.get("retries", 0) > 0:
+        n = msg["retries"]
+        meta_parts.append(f"Auto-corrected ({n} {'retry' if n == 1 else 'retries'})")
+    if meta_parts:
+        st.markdown(f'<div class="meta-caption">{" · ".join(meta_parts)}</div>', unsafe_allow_html=True)
+
+    if rendered:
+        _render_actions(msg, idx, cid, df, fig, con, allowed_tables, dialect, show_run_sql=False)
+        if msg.get("sql") and not queries:
+            with st.expander("SQL query", expanded=False):
+                st.code(msg["sql"], language="sql")
+        _render_details_expander(msg)
+    else:
+        st.warning("No response was generated. Try rephrasing your question or checking Settings.")
 
 
 # --- Apply Theme & Load Data Context ---
@@ -921,7 +955,6 @@ with st.sidebar:
                     st.caption(f"{r['from_table']}.{r['from_column']} = {r['to_table']}.{r['to_column']} ({tag})")
 
     # History grouped by date
-    st.markdown('<div class="nav-section-label">Chats</div>', unsafe_allow_html=True)
     grouped: dict[str, list[dict]] = {}
     for conv in sorted(
         st.session_state.conversations.values(),
@@ -932,11 +965,19 @@ with st.sidebar:
             continue
         grouped.setdefault(date_group_label(conv.get("updated_at", "")), []).append(conv)
 
+    first_group = True
     for grp in ("Today", "Yesterday", "Previous 7 Days", "Older"):
         items = grouped.get(grp, [])
         if not items:
             continue
-        st.markdown(f'<div class="nav-date-label">{grp}</div>', unsafe_allow_html=True)
+        if first_group:
+            st.markdown(
+                f'<div class="nav-group-header"><div class="nav-section-label">Chats</div><div class="nav-date-label">{grp}</div></div>',
+                unsafe_allow_html=True,
+            )
+            first_group = False
+        else:
+            st.markdown(f'<div class="nav-date-label">{grp}</div>', unsafe_allow_html=True)
         for conv in items:
             cid = conv["id"]
             is_active = cid == st.session_state.active_conv_id
@@ -948,22 +989,54 @@ with st.sidebar:
                     st.session_state.pending_request = None
                     _persist()
                     st.rerun()
+                menu_key = f"chat_menu_mode_{cid}"
+                menu_mode = st.session_state.get(menu_key, "menu")
                 with st.popover("", icon=":material/more_horiz:", type="tertiary"):
-                    renamed = st.text_input("Rename", value=conv["title"], key=f"ren_{cid}")
-                    if st.button("Save", key=f"sv_{cid}", width="stretch"):
-                        conv["title"] = renamed.strip() or conv["title"]
-                        _persist()
-                        st.rerun()
-                    if st.button("Delete", key=f"dl_{cid}", width="stretch"):
-                        st.session_state.conversations.pop(cid, None)
-                        st.session_state.pending_request = None
-                        if st.session_state.active_conv_id == cid:
-                            if st.session_state.conversations:
-                                st.session_state.active_conv_id = next(iter(st.session_state.conversations.keys()))
-                            else:
-                                _create_new_chat()
-                        _persist()
-                        st.rerun()
+                    with st.container(key=f"chat_menu_body_{cid}"):
+                        if menu_mode == "menu":
+                            if st.button("Rename", icon=":material/edit:", key=f"act_ren_{cid}", width="stretch"):
+                                st.session_state[menu_key] = "rename"
+                                st.rerun()
+                            if st.button("Delete", icon=":material/delete:", key=f"act_del_{cid}", width="stretch"):
+                                st.session_state[menu_key] = "confirm_delete"
+                                st.rerun()
+                        elif menu_mode == "rename":
+                            renamed = st.text_input(
+                                "Chat title",
+                                value=conv["title"],
+                                key=f"ren_{cid}",
+                                label_visibility="collapsed",
+                            )
+                            c_ok, c_no = st.columns(2, gap="small")
+                            with c_ok:
+                                if st.button("Save", type="primary", key=f"sv_{cid}", width="stretch"):
+                                    conv["title"] = renamed.strip() or conv["title"]
+                                    st.session_state.pop(menu_key, None)
+                                    _persist()
+                                    st.rerun()
+                            with c_no:
+                                if st.button("Cancel", key=f"cn_ren_{cid}", width="stretch"):
+                                    st.session_state.pop(menu_key, None)
+                                    st.rerun()
+                        elif menu_mode == "confirm_delete":
+                            st.caption("Delete this chat?")
+                            c_del, c_no = st.columns(2, gap="small")
+                            with c_del:
+                                if st.button("Delete", key=f"dl_{cid}", width="stretch"):
+                                    st.session_state.conversations.pop(cid, None)
+                                    st.session_state.pop(menu_key, None)
+                                    st.session_state.pending_request = None
+                                    if st.session_state.active_conv_id == cid:
+                                        if st.session_state.conversations:
+                                            st.session_state.active_conv_id = next(iter(st.session_state.conversations.keys()))
+                                        else:
+                                            _create_new_chat()
+                                    _persist()
+                                    st.rerun()
+                            with c_no:
+                                if st.button("Cancel", key=f"cn_del_{cid}", width="stretch"):
+                                    st.session_state.pop(menu_key, None)
+                                    st.rerun()
 
     # Pinned bottom controls: Settings + Theme toggle
     with st.container(key="sidebar_footer"):
@@ -979,15 +1052,21 @@ with st.sidebar:
 
 
 # --- Minimal Top Bar: Top-Left Model + Provider Selector ---
+def _model_trigger_label(model_id: str, provider_name: str) -> str:
+    raw = friendly_model_name(model_id).rstrip(".… ") if model_id else ""
+    if not raw:
+        return provider_name
+    p_tok = provider_name.split()[0].lower()
+    if p_tok in raw.lower():
+        return raw
+    return f"{raw} · {provider_name}"
+
+
 with st.container(key="topbar", horizontal=True, vertical_alignment="center"):
     cur_model = st.session_state.active_model
     provider_name = PROVIDERS[pid]["name"]
-    raw_model = friendly_model_name(cur_model).rstrip(".… ") if cur_model else ""
-    model_label = f"{raw_model} · {provider_name}" if raw_model else provider_name
+    model_label = _model_trigger_label(cur_model, provider_name)
     with st.popover(model_label, type="tertiary"):
-        st.caption(f"Provider: {provider_name}")
-        if cur_model:
-            st.caption(f"Selected ID: `{cur_model}`")
         chosen_pid = st.selectbox(
             "Provider",
             PROVIDER_IDS,
@@ -1011,6 +1090,7 @@ with st.container(key="topbar", horizontal=True, vertical_alignment="center"):
             opts,
             index=idx,
             format_func=friendly_model_name,
+            help=f"Model ID: {cur_model}" if cur_model else None,
             key=f"topbar_model_{pid}",
         )
         if picked == "Custom...":
@@ -1026,6 +1106,10 @@ with st.container(key="topbar", horizontal=True, vertical_alignment="center"):
         elif picked != cur_model:
             st.session_state.active_model = picked
             save_active_selection(pid, picked)
+
+        if cur_model:
+            with st.expander("Model details", expanded=False):
+                st.caption(f"`{cur_model}`")
 
         if st.button("Refresh models", icon=":material/refresh:", width="stretch", key="tb_refresh_models"):
             with st.spinner("Fetching..."):
@@ -1069,11 +1153,11 @@ def _render_unified_composer(disabled: bool = False, placeholder: str = "Ask any
             if allowed_tables:
                 pills_html = "".join(
                     f'<span class="dataset-pill" title="{html.escape(t)}">{html.escape(t)}</span>'
-                    for t in sorted(allowed_tables)[:4]
+                    for t in sorted(allowed_tables)[:3]
                 )
-                if len(allowed_tables) > 4:
-                    rest = ", ".join(sorted(allowed_tables)[4:])
-                    pills_html += f'<span class="dataset-pill" title="{html.escape(rest)}">+{len(allowed_tables) - 4}</span>'
+                if len(allowed_tables) > 3:
+                    rest = ", ".join(sorted(allowed_tables)[3:])
+                    pills_html += f'<span class="dataset-pill" title="{html.escape(rest)}">+{len(allowed_tables) - 3}</span>'
                 st.markdown(pills_html, unsafe_allow_html=True)
 
     if val is None:
