@@ -342,10 +342,15 @@ def format_provider_error(exc: Exception, provider_id: str = "nvidia", api_key: 
     if status_code is None and isinstance(exc, APIStatusError):
         status_code = exc.status_code
     if status_code is None:
-        match = re.search(r"\b(401|403|404|410|429)\b", msg)
+        match = re.search(r"\b(400|401|403|404|410|429|500|502|503|504)\b", msg)
         if match:
             status_code = int(match.group(1))
 
+    if status_code == 400:
+        return (
+            f"HTTP 400 (Bad Request): {pname} rejected the request parameters or model format. "
+            "Verify the selected model ID and endpoint settings."
+        )
     if status_code == 401:
         return f"HTTP 401 (Unauthorized): Invalid or expired {pname} API key. Check your key in Settings."
     if status_code == 403:
@@ -365,6 +370,20 @@ def format_provider_error(exc: Exception, provider_id: str = "nvidia", api_key: 
         )
     if status_code == 429:
         return f"HTTP 429 (Rate Limit): {pname} rate limit reached. Wait a moment and retry."
+    if status_code == 500:
+        return f"HTTP 500 (Server Error): {pname} encountered an internal error. Wait a moment and retry."
+    if status_code == 502:
+        return f"HTTP 502 (Bad Gateway): Temporary upstream error from {pname}. Please retry shortly."
+    if status_code == 503:
+        return (
+            f"HTTP 503 (Service Unavailable): {pname} is temporarily overloaded or under maintenance. "
+            "Retry shortly or choose another model."
+        )
+    if status_code == 504:
+        return (
+            f"HTTP 504 (Gateway Timeout): {pname} took too long to respond upstream. "
+            "Retry or switch to a faster model."
+        )
     return f"{pname} request failed: {msg}"
 
 

@@ -33,6 +33,12 @@ select {
     -webkit-font-smoothing: antialiased;
 }
 
+html,
+body,
+[data-testid="stAppViewContainer"] {
+    overflow-x: hidden !important;
+}
+
 pre,
 code,
 [data-testid="stCode"] pre,
@@ -605,9 +611,10 @@ p.welcome-subtitle {
     background-color: var(--bg-composer) !important;
     border: 1px solid var(--border-strong) !important;
     border-radius: var(--radius-lg) !important;
-    padding: 12px 12px 8px 16px !important;
+    padding: 10px 12px 8px 14px !important;
     box-shadow: var(--composer-shadow) !important;
     transition: border-color 140ms ease;
+    box-sizing: border-box !important;
 }
 
 .st-key-composer_card:focus-within {
@@ -729,10 +736,25 @@ p.welcome-subtitle {
 }
 
 /* Inline composer toolbar (Auto | Generate SQL + dataset chips) */
+.st-key-composer_toolbar {
+    flex-wrap: wrap !important;
+    row-gap: 6px !important;
+    min-width: 0 !important;
+}
+
 .st-key-composer_toolbar [data-testid="stButtonGroup"] {
     background: transparent !important;
     border: none !important;
     gap: 4px !important;
+    flex-shrink: 0 !important;
+}
+
+.st-key-composer_toolbar [data-testid="stMarkdownContainer"] {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    min-width: 0 !important;
 }
 
 [data-testid="stButtonGroup"] button {
@@ -763,7 +785,12 @@ p.welcome-subtitle {
 }
 
 .dataset-pill {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 0.75rem; /* 12px */
     font-weight: 500;
     color: var(--text-secondary);
@@ -771,7 +798,7 @@ p.welcome-subtitle {
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);
     padding: 2px 8px;
-    margin: 0 4px 0 0;
+    margin: 0;
     vertical-align: middle;
 }
 
@@ -825,35 +852,57 @@ p.welcome-subtitle {
     color: var(--text-primary) !important;
 }
 
-/* Active conversation stream + bottom-anchored composer (lock outer scroll so topbar & footer stay pinned) */
+/* Active conversation stream + bottom-anchored composer (true flex column, zero nested outer scroll) */
 [data-testid="stMain"]:has(.st-key-messages_stream) {
     height: 100dvh !important;
     max-height: 100dvh !important;
-    overflow-y: hidden !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
 }
 
-[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"]:has(> .st-key-messages_stream) {
-    gap: 8px !important;
+[data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    padding-top: 8px !important;
+    padding-bottom: 6px !important;
+}
+
+[data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) > [data-testid="stVerticalBlock"],
+[data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) [data-testid="stVerticalBlock"]:has(> .st-key-messages_stream),
+[data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) [data-testid="stElementContainer"]:has(.st-key-messages_stream),
+[data-testid="stMainBlockContainer"]:has(.st-key-messages_stream) [data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-messages_stream) {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+    overflow: hidden !important;
 }
 
 .st-key-messages_stream {
     width: 100% !important;
     max-width: var(--content-max-width) !important;
-    height: calc(100dvh - 284px) !important;
-    min-height: 160px !important;
-    max-height: calc(100dvh - 284px) !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     margin: 0 auto !important;
-    padding: 4px 4px 20px 4px !important;
+    padding: 8px 6px 24px 6px !important;
+    box-sizing: border-box !important;
 }
 
 .st-key-bottom_dock {
     width: 100% !important;
     max-width: var(--content-max-width) !important;
-    margin: 8px auto 0 auto !important;
+    flex: 0 0 auto !important;
+    margin: 0 auto !important;
     background: var(--bg-main) !important;
-    padding: 0 !important;
+    padding: 8px 0 2px 0 !important;
+    box-sizing: border-box !important;
 }
 
 .app-footer,
@@ -1180,6 +1229,16 @@ body div[data-testid="stSelectbox"] div[data-baseweb="select"] svg {
     background-color: transparent !important;
     border: none !important;
     padding: 6px 0 !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+}
+
+[data-testid="stChatMessage"] [data-testid="stVerticalBlock"] {
+    gap: 8px !important;
+}
+
+[data-testid="stChatMessage"] [data-testid="stExpander"] {
+    margin-top: 0 !important;
 }
 
 [data-testid="stChatMessage"] h2 {
@@ -1297,6 +1356,21 @@ body div[data-testid="stSelectbox"] div[data-baseweb="select"] svg {
 [data-testid="stDialog"] > div > div {
     border: 1px solid var(--border-strong) !important;
     border-radius: var(--radius-lg) !important;
+    max-width: min(760px, 94vw) !important;
+    max-height: 88dvh !important;
+    overflow: hidden !important;
+}
+
+[data-testid="stDialog"] [role="dialog"] {
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+[data-testid="stDialog"] [role="dialog"] > div:last-child {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    max-height: calc(88dvh - 64px) !important;
+    padding-bottom: 16px !important;
 }
 
 [data-testid="stDialog"] h1,
@@ -1335,7 +1409,15 @@ body div[data-testid="stSelectbox"] div[data-baseweb="select"] svg {
 
 [data-testid="stTabs"] [role="tablist"],
 [data-baseweb="tab-list"] {
-    gap: 2px !important;
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none !important;
+}
+
+[data-testid="stTabs"] [role="tablist"]::-webkit-scrollbar,
+[data-baseweb="tab-list"]::-webkit-scrollbar {
+    display: none !important;
 }
 
 [data-testid="stTabs"] [data-baseweb="tab-highlight"],
@@ -1349,14 +1431,15 @@ body div[data-testid="stSelectbox"] div[data-baseweb="select"] svg {
     background: transparent !important;
     font-size: 0.8125rem !important;
     font-weight: 500 !important;
-    padding: 6px 8px !important;
+    padding: 8px 12px !important;
     white-space: nowrap !important;
+    flex-shrink: 0 !important;
 }
 
 [data-testid="stDialog"] [data-testid="stTabs"] button[role="tab"],
 [data-testid="stDialog"] [data-baseweb="tab"] {
-    font-size: 0.75rem !important;
-    padding: 6px 5px !important;
+    font-size: 0.8125rem !important;
+    padding: 8px 12px !important;
 }
 
 [data-testid="stTabs"] button[role="tab"][aria-selected="true"],
@@ -1409,16 +1492,29 @@ body div[data-testid="stSelectbox"] div[data-baseweb="select"] svg {
 /* KPI Strip */
 .kpi-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-    gap: 12px;
-    margin: 8px 0 12px 0;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 4px 0 4px 0;
+    max-width: 100%;
+}
+
+.kpi-row--single {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.kpi-row--single .kpi-cell {
+    min-width: 180px;
+    max-width: 340px;
+    flex: 0 1 auto;
 }
 
 .kpi-cell {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
-    padding: 12px 14px;
+    padding: 12px 16px;
+    min-width: 0;
 }
 
 .kpi-label {
@@ -1426,15 +1522,18 @@ body div[data-testid="stSelectbox"] div[data-baseweb="select"] svg {
     font-weight: 500;
     color: var(--text-secondary);
     margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .kpi-val {
-    font-size: 1.125rem;
+    font-size: 1.25rem;
     font-weight: 600;
     letter-spacing: -0.02em;
     color: var(--text-primary);
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 /* Plotly Chart Container */
@@ -1456,11 +1555,13 @@ body div[data-testid="stSelectbox"] div[data-baseweb="select"] svg {
 /* Clean Escaped HTML Result Tables */
 .sql-table-wrap {
     width: 100%;
+    max-width: 100%;
     max-height: 360px;
     overflow: auto;
     background-color: var(--bg-surface);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);
+    box-sizing: border-box;
 }
 
 .sql-table {
@@ -1616,6 +1717,9 @@ body div[data-testid="stExpander"] summary svg {
     padding-top: 8px !important;
     padding-bottom: 12px !important;
     background-color: var(--bg-surface) !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    box-sizing: border-box !important;
 }
 
 /* Monochrome inline code */
@@ -1676,11 +1780,6 @@ body div[data-testid="stExpander"] summary svg {
     h1.welcome-heading {
         font-size: 1.625rem !important; /* 26px — keeps heading clean when 768px tablet sidebar opens */
     }
-
-    .st-key-messages_stream {
-        height: calc(100dvh - 280px) !important;
-        max-height: calc(100dvh - 280px) !important;
-    }
 }
 
 /* Mobile responsiveness (< 640px) */
@@ -1694,12 +1793,6 @@ body div[data-testid="stExpander"] summary svg {
     .st-key-empty_stage {
         min-height: calc(100dvh - 136px);
         padding-bottom: 12px;
-    }
-
-    .st-key-messages_stream {
-        height: calc(100dvh - 276px) !important;
-        min-height: 160px !important;
-        max-height: calc(100dvh - 276px) !important;
     }
 
     [data-testid="stMarkdownContainer"] h1.welcome-heading,

@@ -303,7 +303,7 @@ def _attach_files(files, replace: bool = False) -> tuple[int, str]:
 
 
 # --- Dialogs: Data Sources & Settings ---
-@st.dialog("Data sources")
+@st.dialog("Data sources", width="medium")
 def _data_sources_dialog() -> None:
     t_files, t_db = st.tabs(["Upload files", "Connect database"])
     with t_files:
@@ -355,7 +355,7 @@ def _data_sources_dialog() -> None:
                 st.error(f"Connection failed: {redact_secrets(str(exc), cfg.get('password', ''))}")
 
 
-@st.dialog("Settings")
+@st.dialog("Settings", width="large")
 def _settings_dialog() -> None:
     tab_ai, tab_data, tab_glos, tab_priv, tab_app, tab_adv = st.tabs(
         ["AI providers", "Data sources", "Glossary", "Privacy", "Appearance", "Advanced"]
@@ -645,12 +645,27 @@ def _render_table(df: pd.DataFrame, max_rows: int = 200) -> None:
 def _render_kpis(kpis: list[dict]) -> None:
     if not kpis:
         return
+    cls = "kpi-row kpi-row--single" if len(kpis) == 1 else "kpi-row"
     cards = "".join(
         f'<div class="kpi-cell"><div class="kpi-label">{html.escape(str(k["label"]))}</div>'
         f'<div class="kpi-val">{html.escape(str(k["value"]))}</div></div>'
         for k in kpis[:5]
     )
-    st.markdown(f'<div class="kpi-row">{cards}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="{cls}">{cards}</div>', unsafe_allow_html=True)
+
+
+def _is_redundant_scalar_insight(insight: str, kpis: list[dict]) -> bool:
+    """Return True when insight text merely repeats single-row KPI label/value without added explanation."""
+    if not insight or not kpis:
+        return False
+    txt = insight.strip()
+    if txt.lower().startswith("returned **1 row"):
+        return True
+    # Matches deterministic single-row summary like "**Total Rows**: 550" or "**A**: 1 · **B**: 2"
+    parts = [p.strip() for p in txt.split("·") if p.strip()]
+    if len(parts) == len(kpis) and all(p.startswith("**") and "**:" in p for p in parts):
+        return True
+    return False
 
 
 def _render_assistant(msg: dict, idx: int, con, allowed_tables: set[str], dialect: str) -> None:
@@ -671,17 +686,36 @@ def _render_assistant(msg: dict, idx: int, con, allowed_tables: set[str], dialec
                         st.code(att["sql"], language="sql")
         if msg.get("question"):
             if st.button("Retry", icon=":material/refresh:", key=f"retry_{cid}_{idx}"):
+                conv = st.session_state.conversations.get(cid)
+                if conv and 0 <= idx < len(conv["messages"]):
+                    has_prev_user = idx > 0 and conv["messages"][idx - 1].get("role") == "user"
+                    if has_prev_user:
+                        # Remove failed assistant turn so retry replaces it without duplicating user message
+                        conv["messages"].pop(idx)
+                        st.session_state.pending_request = {
+                            "conv_id": cid,
+                            "question": msg["question"],
+                            "mode": st.session_state.sql_mode,
+                            "reuse_last_user": True,
+                        }
+                        st.session_state.scroll_to_bottom = True
+                        _persist()
+                        st.rerun()
                 st.session_state.pending_prompt = msg["question"]
                 st.rerun()
         return
 
     rendered = False
-    if msg.get("kpis"):
-        _render_kpis(msg["kpis"])
+    df = msg.get("df")
+    kpis = msg.get("kpis") or []
+    has_scalar_kpi = bool(kpis) and isinstance(df, pd.DataFrame) and len(df) == 1 and len(df.columns) <= 5
+    if kpis:
+        _render_kpis(kpis)
         rendered = True
 
-    if msg.get("insight"):
-        st.markdown(msg["insight"])
+    insight_text = msg.get("insight") or ""
+    if insight_text and not (has_scalar_kpi and _is_redundant_scalar_insight(insight_text, kpis)):
+        st.markdown(insight_text)
         rendered = True
 
     meta_parts = []
@@ -698,7 +732,6 @@ def _render_assistant(msg: dict, idx: int, con, allowed_tables: set[str], dialec
     if meta_parts:
         st.markdown(f'<div class="meta-caption">{" · ".join(meta_parts)}</div>', unsafe_allow_html=True)
 
-    df = msg.get("df")
     fig = None
     if isinstance(df, pd.DataFrame) and len(df) >= 2:
         compat = compatible_chart_types(df)
@@ -742,7 +775,7 @@ def _render_assistant(msg: dict, idx: int, con, allowed_tables: set[str], dialec
                     _render_table(qdf)
     else:
         if isinstance(df, pd.DataFrame):
-            with st.expander("Result table", expanded=len(df) <= 20 and fig is None):
+            with st.expander("Result table", expanded=len(df) <= 20 and fig is None and not has_scalar_kpi):
                 if df.empty:
                     st.info("Query returned 0 rows.")
                 else:
@@ -909,7 +942,8 @@ with st.sidebar:
             is_active = cid == st.session_state.active_conv_id
             row_key = "active_chat_item" if is_active else f"chat_item_{cid}"
             with st.container(key=row_key, horizontal=True, vertical_alignment="center", gap=None, wrap=False):
-                if st.button(conv["title"], key=f"open_{cid}", width="stretch"):
+                chat_help = conv["title"] if len(conv["title"]) > 24 else None
+                if st.button(conv["title"], key=f"open_{cid}", width="stretch", help=chat_help):
                     st.session_state.active_conv_id = cid
                     st.session_state.pending_request = None
                     _persist()
@@ -952,6 +986,8 @@ with st.container(key="topbar", horizontal=True, vertical_alignment="center"):
     model_label = f"{raw_model} · {provider_name}" if raw_model else provider_name
     with st.popover(model_label, type="tertiary"):
         st.caption(f"Provider: {provider_name}")
+        if cur_model:
+            st.caption(f"Selected ID: `{cur_model}`")
         chosen_pid = st.selectbox(
             "Provider",
             PROVIDER_IDS,
@@ -1031,9 +1067,13 @@ def _render_unified_composer(disabled: bool = False, placeholder: str = "Ask any
                 or "Auto"
             )
             if allowed_tables:
-                pills_html = "".join(f'<span class="dataset-pill">{html.escape(t)}</span>' for t in sorted(allowed_tables)[:4])
+                pills_html = "".join(
+                    f'<span class="dataset-pill" title="{html.escape(t)}">{html.escape(t)}</span>'
+                    for t in sorted(allowed_tables)[:4]
+                )
                 if len(allowed_tables) > 4:
-                    pills_html += f'<span class="dataset-pill">+{len(allowed_tables) - 4}</span>'
+                    rest = ", ".join(sorted(allowed_tables)[4:])
+                    pills_html += f'<span class="dataset-pill" title="{html.escape(rest)}">+{len(allowed_tables) - 4}</span>'
                 st.markdown(pills_html, unsafe_allow_html=True)
 
     if val is None:
@@ -1117,10 +1157,10 @@ with workspace_slot.container():
                 unsafe_allow_html=True,
             )
 
-        if st.session_state.pop("scroll_to_bottom", False) or is_busy:
+        if st.session_state.pop("scroll_to_bottom", False):
             st.html(
                 "<script>try{const el=document.querySelector('.st-key-messages_stream');"
-                "if(el){el.scrollTop=el.scrollHeight;}}catch(e){}</script>",
+                "if(el){requestAnimationFrame(()=>{el.scrollTop=el.scrollHeight;});}}catch(e){}</script>",
                 unsafe_allow_javascript=True,
             )
 

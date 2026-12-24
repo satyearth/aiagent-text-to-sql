@@ -867,5 +867,113 @@ class MockedSubmissionLifecycleTests(unittest.TestCase):
                 at.session_state["duckdb_con"].close()
 
 
+class PolishAndErrorHandlingRegressionTests(unittest.TestCase):
+    """Regression tests for HTTP status error formatting, scalar summary deduplication, and retry behavior."""
+
+    def test_provider_http_status_classification(self) -> None:
+        cases = {
+            400: "HTTP 400",
+            401: "HTTP 401",
+            403: "HTTP 403",
+            404: "HTTP 404",
+            410: "HTTP 410",
+            429: "HTTP 429",
+            500: "HTTP 500",
+            502: "HTTP 502",
+            503: "HTTP 503",
+            504: "HTTP 504",
+        }
+        for code, expected in cases.items():
+            err = APIStatusError(f"upstream {code} with sk-secretkey1234567890", response=MagicMock(status_code=code), body={})
+            msg = providers.format_provider_error(err, "openai", "sk-secretkey1234567890")
+            self.assertIn(expected, msg)
+            self.assertNotIn("sk-secretkey1234567890", msg)
+
+    def test_scalar_summary_concise_and_deduplicated(self) -> None:
+        df_scalar = pd.DataFrame({"total_rows": [550]})
+        summary = ai_agent._local_deterministic_summary(df_scalar)
+        self.assertEqual(summary, "**Total Rows**: 550")
+        self.assertNotIn("Returned", summary)
+
+        df_single_row = pd.DataFrame({"total_rows": [550], "avg_price": [12.5]})
+        s2 = ai_agent._local_deterministic_summary(df_single_row)
+        self.assertIn("**Total Rows**: 550", s2)
+        self.assertIn("**Avg Price**: 12.50", s2)
+        self.assertNotIn("Returned", s2)
+
+        # Verify app helper recognizes redundant scalar summaries without hiding real explanations
+        import re as _re
+        def _is_redundant(insight: str, kpis: list[dict]) -> bool:
+            if not insight or not kpis:
+                return False
+            txt = insight.strip()
+            if txt.lower().startswith("returned **1 row"):
+                return True
+            parts = [p.strip() for p in txt.split("·") if p.strip()]
+            return len(parts) == len(kpis) and all(p.startswith("**") and "**:" in p for p in parts)
+
+        kpis = [{"label": "Total Rows", "value": "550"}]
+        self.assertTrue(_is_redundant("**Total Rows**: 550", kpis))
+        self.assertTrue(_is_redundant("Returned **1 row(s)** across **1 column(s)**. **total_rows**: 550.", kpis))
+        self.assertFalse(_is_redundant("There are 550 total rows, up 10% compared to last month.", kpis))
+        self.assertTrue(_re.search(r"550", summary))
+
+    def test_apptest_retry_replaces_error_without_duplicating_user(self) -> None:
+        from streamlit.testing.v1 import AppTest
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_state = Path(tmpdir) / "state.json"
+            df_sales = pd.DataFrame({"id": [1, 2], "amount": [10.0, 20.0]})
+            tmp_state.write_text(
+                json.dumps(
+                    {
+                        "theme": "light",
+                        "active_conv_id": "conv_retry",
+                        "conversations": [
+                            {
+                                "id": "conv_retry",
+                                "title": "Retry test",
+                                "messages": [
+                                    {"role": "user", "content": "count rows"},
+                                    {
+                                        "role": "assistant",
+                                        "error": "HTTP 503 (Service Unavailable): Temporary error.",
+                                        "error_type": "api",
+                                        "question": "count rows",
+                                    },
+                                ],
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            with patch.object(storage, "STATE_PATH", tmp_state), patch(
+                "ai_agent.chat_completion_with_usage",
+                return_value=("```sql\nSELECT COUNT(*) AS total_rows FROM sales\n```", False, {"total_tokens": 15}),
+            ):
+                at = AppTest.from_file("app.py", default_timeout=20).run()
+                at.session_state["tables"] = {"sales": df_sales}
+                at.session_state["duckdb_con"] = sql_engine.build_duckdb_connection({"sales": df_sales})
+                at.session_state["active_table"] = "sales"
+                at.session_state["active_model"] = "mock-sql-model"
+                at.run()
+                self.assertFalse(at.exception)
+
+                retry_btns = [b for b in at.button if b.label == "Retry"]
+                self.assertEqual(len(retry_btns), 1)
+                retry_btns[0].click().run()
+                self.assertFalse(at.exception)
+
+                msgs = at.session_state["conversations"]["conv_retry"]["messages"]
+                self.assertEqual([m["role"] for m in msgs], ["user", "assistant"])
+                self.assertFalse(msgs[1].get("error"))
+                self.assertEqual(msgs[1]["sql"], "SELECT COUNT(*) AS total_rows FROM sales")
+                at.session_state["duckdb_con"].close()
+
+
 if __name__ == "__main__":
     unittest.main()

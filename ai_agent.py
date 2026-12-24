@@ -119,6 +119,16 @@ def _format_results_preview(df: pd.DataFrame | None, truncated: bool = False, ma
     return f"Rows returned ({len(df)}):\n{text}"
 
 
+def _format_scalar_value(val) -> str:
+    if pd.isna(val):
+        return "—"
+    if isinstance(val, bool):
+        return str(val)
+    if isinstance(val, (int, float)):
+        return f"{val:,.2f}" if isinstance(val, float) and not val.is_integer() else f"{int(val):,}"
+    return str(val)
+
+
 def _local_deterministic_summary(df: pd.DataFrame | None, truncated: bool = False, note: str = "") -> str:
     if df is None:
         return "SQL query ready."
@@ -126,26 +136,27 @@ def _local_deterministic_summary(df: pd.DataFrame | None, truncated: bool = Fals
         return "Query executed successfully and returned 0 rows."
     n_rows, n_cols = df.shape
     suffix = "+" if truncated else ""
-    parts = [f"Returned **{n_rows:,}{suffix} row(s)** across **{n_cols} column(s)**."]
     if n_rows == 1 and n_cols <= 6:
-        parts.append(", ".join(f"**{c}**: {df.iloc[0][c]}" for c in df.columns) + ".")
-    else:
-        num_cols = [
-            c for c in df.columns
-            if not pd.api.types.is_bool_dtype(df[c]) and pd.api.types.is_numeric_dtype(df[c])
-        ]
-        cat_cols = [c for c in df.columns if c not in num_cols]
-        if num_cols:
-            m = num_cols[0]
-            s = pd.to_numeric(df[m], errors="coerce").dropna()
-            if not s.empty:
-                parts.append(f"**{m}** ranges from {s.min():,.2f} to {s.max():,.2f} (avg {s.mean():,.2f}).")
-        if cat_cols and num_cols:
-            c, m = cat_cols[0], num_cols[0]
-            s = pd.to_numeric(df[m], errors="coerce")
-            if s.notna().any():
-                top_idx = s.idxmax()
-                parts.append(f"Highest **{m}**: **{df.loc[top_idx, c]}** ({df.loc[top_idx, m]}).")
+        pairs = [f"**{str(c).replace('_', ' ').title()}**: {_format_scalar_value(df.iloc[0][c])}" for c in df.columns]
+        base = " · ".join(pairs)
+        return f"{base} {note}".strip() if note else base
+    parts = [f"Returned **{n_rows:,}{suffix} row(s)** across **{n_cols} column(s)**."]
+    num_cols = [
+        c for c in df.columns
+        if not pd.api.types.is_bool_dtype(df[c]) and pd.api.types.is_numeric_dtype(df[c])
+    ]
+    cat_cols = [c for c in df.columns if c not in num_cols]
+    if num_cols:
+        m = num_cols[0]
+        s = pd.to_numeric(df[m], errors="coerce").dropna()
+        if not s.empty:
+            parts.append(f"**{m}** ranges from {s.min():,.2f} to {s.max():,.2f} (avg {s.mean():,.2f}).")
+    if cat_cols and num_cols:
+        c, m = cat_cols[0], num_cols[0]
+        s = pd.to_numeric(df[m], errors="coerce")
+        if s.notna().any():
+            top_idx = s.idxmax()
+            parts.append(f"Highest **{m}**: **{df.loc[top_idx, c]}** ({_format_scalar_value(df.loc[top_idx, m])}).")
     if note:
         parts.append(note)
     return " ".join(parts)
