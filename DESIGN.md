@@ -148,7 +148,7 @@ Warm-neutral paper surfaces in Light mode and warm-charcoal surfaces in Dark mod
 
 **Key Characteristics:**
 - **Operate-mode restraint:** Fixed 4px spacing grid, uniform control heights, and monochrome action chrome so data tables, charts, and diffs carry visual weight.
-- **Cross-agent portability:** A single shared shell (`256px` sidebar, left-aligned model bar, centered `780px` conversation/composer column) adapts seamlessly between SQL querying and data-cleaning workflows.
+- **Cross-agent portability:** A single shared shell (`256px` sidebar, left-aligned model bar, centered `740px` conversation/composer column) adapts seamlessly between SQL querying and data-cleaning workflows.
 - **Progressive disclosure:** Concise answers lead; technical artifacts (generated SQL, cleaning plans, verification checks, raw sample tables) expand on demand.
 
 ---
@@ -217,7 +217,7 @@ The interface follows a two-pane Operate shell anchored by a fixed-width sidebar
 - **Spacing Grid:** Strict `4px` base unit (`4, 8, 12, 16, 20, 24, 32, 40, 48px`).
 - **Sidebar (`256px` width):** Fixed `256px` rail on desktop (`data-collapsed="false"`) with a `1px solid` right border (`border-subtle`). Horizontal inner padding is `16px` (`16–20px` rail range), keeping nav rows (`36px` height, `4px` vertical gap), search input (`36px` height), and the pinned bottom footer (`Settings` + `Theme switch`, `12px 16px 16px` padding, `1px` top divider) aligned cleanly. Collapsed sidebars (`data-collapsed="true"`) collapse to `0px` width at all breakpoints.
 - **Top Bar:** Full workspace width, left-aligned model + provider popover selector (`36px` height, `0` extra left offset when sidebar is open; `44px` left offset when sidebar is collapsed so the expand toggle never collides).
-- **Workspace Column (`780px` canonical max-width; `760–800px` range):** Empty state stage, active message stream, unified composer card, and suggestion row share the exact same `780px` max-width centered within the main pane so transitions between empty and active states never shift horizontally.
+- **Workspace Column (`740px` canonical max-width):** Empty state stage, active message stream, unified composer card, and suggestion row share the exact same `740px` max-width centered within the main pane so transitions between empty and active states never shift horizontally.
 - **Empty State Anatomy:** Vertically centered stack containing:
   1. Heading (`"Ask your data anything."`) + 1-line subtitle (`"Natural language. Intelligent SQL."`)
   2. Unified composer card (`16px` radius)
@@ -239,7 +239,7 @@ The interface follows a two-pane Operate shell anchored by a fixed-width sidebar
 ### Shadow Vocabulary
 - **Composer Card (`box-shadow`):** Light: `0 2px 10px rgba(23, 23, 20, 0.05)`; Dark: `0 2px 12px rgba(0, 0, 0, 0.30)`.
 - **Floating Overlays (`[role="listbox"]`, Popovers, Menus, Tooltips):** `0 8px 28px rgba(0, 0, 0, 0.24)` paired with `1px solid border-strong` so overlays remain cleanly separated from surfaces beneath.
-- **Dialogs / Modals:** Rendered in top-layer portal/backdrop with `1px solid border-strong` and `16px` corner radius.
+- **Dialogs / Modals:** Rendered in top-layer portal/backdrop with `1px solid border-strong`, `16px` corner radius, and subtle elevation (`0 12px 32px rgba(0, 0, 0, 0.22)`). Data Sources uses a compact `min(560px, 92vw)` dialog; Settings uses a `min(780px, 94vw)` dialog with a vertical left navigation rail (`AI providers`, `Data sources`, `Glossary`, `Privacy`, `Appearance`, `Advanced`).
 
 ---
 
@@ -256,7 +256,8 @@ The interface follows a two-pane Operate shell anchored by a fixed-width sidebar
 ## Components
 
 ### Sidebar Navigation & States
-- **Structure:** `256px` wide, `16px` horizontal padding. Brand row (`20px` stroke icon + `16px/600` agent name), primary action (`New chat`), `36px` search field, `Data sources` button, collapsible `Connected` schema/table/preview accordion, date-grouped `Chats`, and pinned footer (`Settings`, `Light/Dark mode`).
+- **Structure:** `256px` wide, `12px` horizontal padding. Brand row (`20px` stroke icon + `16px/600` agent name), primary action (`New chat`), `36px` search field, `Data sources` button, collapsible `Connected` schema/table/preview accordion, date-grouped `Chats` (with stacked `Chats` / `Today` header), and pinned footer (`Settings`, `Light/Dark mode`).
+- **Context Menu (`...`):** Compact `~180px` popover displaying only `Rename` and destructive `Delete` actions; selecting either transitions into a compact rename input or delete confirmation step.
 - **Nav Row States:**
   - *Default:* Transparent fill, `14px` text (`400` history / `500` primary actions), `36px` height, `8px` radius; long chat titles truncate cleanly with CSS `text-overflow: ellipsis` rather than hard string slicing.
   - *Hover:* `bg-hover` background (`120ms ease`).
@@ -264,14 +265,18 @@ The interface follows a two-pane Operate shell anchored by a fixed-width sidebar
   - *Focus-visible:* `2px solid #3569A8`, `outline-offset: 2px`.
 
 ### Unified Composer (Cross-Agent Core Component)
-- **Measurements:** Centered `780px` max-width, `16px` radius, `1px solid border-strong`, padding `12px 12px 12px 16px`.
+- **Measurements:** Centered `740px` max-width, `16px` radius, `1px solid border-strong`, padding `6px 10px`.
 - **Anatomy:**
   1. Multiline input (`15px / 400`, transparent inner border, placeholder `"Ask anything about your data"` on empty state or `"Ask a follow-up question"` in active threads).
-  2. Lower toolbar (`4px` gap):
+  2. Lower toolbar (`6px` gap):
      - Attachment (`+`) icon button (`32px × 32px`).
-     - Segmented mode selector (`28px` height pills, `13px`, `Auto` active pill uses `bg-active-pill` + `500` weight; no duplicate mode action buttons outside the composer).
-     - Connected dataset pill(s) (`12px`, `8px` radius, max 4 shown + `+N` overflow badge).
-     - High-contrast Send button (`36px × 36px`, `10–12px` radius, `send-bg` / `send-fg`).
+     - Segmented mode pill track (`Auto | Generate SQL`, `bg-elevated` track with `bg-surface` active pill, `12px` / `500` weight).
+     - Connected dataset pill(s) (`12px`, `8px` radius, max 3 shown + `+N` overflow badge, truncated with full-name tooltip).
+     - Compact high-contrast Send button (`32px × 32px`, `8px` radius, `send-bg` / `send-fg`).
+
+### Response Hierarchy
+- **Generate SQL mode:** Concise note → clean syntax-highlighted SQL block → compact validation status → `Run SQL` (primary) + `Copy` / `Export` → collapsed `Details & checks`.
+- **Auto mode:** Compact KPI card (single-value results sized to content, not full width) or insight → chart or inline table (`≤ 20` rows without chart) → compact execution metadata → `Copy` / `Export` → collapsed `SQL query` & `Details & checks`.
 
 ### Buttons & Interactive States
 Every interactive button and form control supports these states consistently:

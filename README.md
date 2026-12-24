@@ -4,15 +4,26 @@ A lightweight AI-powered data analysis assistant that converts natural language 
 
 ## Features
 
-- Natural language to SQL generation and execution.
-- Auto and Generate SQL modes.
-- 14 AI providers with local and cloud model support.
-- Multiple file formats and database connections.
-- SQL validation and automatic error correction.
-- Schema discovery and conversational analysis.
-- Interactive charts and result exports.
-- Persistent API settings and conversation history.
-- Minimal light and dark interface.
+- Natural language to SQL generation, validation, and execution.
+- Auto and Generate SQL modes with distinct response hierarchies.
+- Compact KPI cards for single-value results, interactive tables, and charts.
+- Multiple file uploads and read-only database connections.
+- 14 AI providers with model discovery, selection, and local/cloud support.
+- Automatic SQL error correction and safe read-only validation.
+- Chat history management with search and compact Rename/Delete menu.
+- Result exports (CSV, Excel, SQL, interactive HTML chart).
+- Persistent local configuration and conversation history.
+- Minimal light and dark modes with local-first privacy controls.
+
+## Screenshots
+
+### Chat Interface
+
+![Text-to-SQL Agent chat interface](docs/screenshots/chat-interface.png)
+
+### Query Results
+
+![Text-to-SQL Agent query results](docs/screenshots/query-results.png)
 
 ## Supported Data Sources
 
@@ -76,6 +87,6 @@ Python · Streamlit · DuckDB · SQLGlot · Pandas · Plotly
 
 ## Verification
 
-32 regression tests passed. NVIDIA, DuckDB, and SQLite were live-tested. Other AI provider and external database integrations were mock-tested.
+35 regression tests passed. NVIDIA NIM, DuckDB, and SQLite were live-tested. Other AI provider and external database integrations were mock-tested.
 
-Known issue: Pillow advisory GHSA-rr9w-vmjp-9cg9 remains pending a compatible patched release.
+Known issues: Pillow advisories (`GHSA-rr9w-vmjp-9cg9` / `CVE-2026-137940`) remain pending a compatible patched release.
