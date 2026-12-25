@@ -1,10 +1,14 @@
 openai
+httpx2
 duckdb
 pandas
 sqlglot
-streamlit
 plotly
 openpyxl
+xlrd
 pyarrow
 python-dotenv
 sqlalchemy
+fastapi
+uvicorn
+python-multipart

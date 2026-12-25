@@ -1,92 +1,55 @@
 # Text-to-SQL Agent
 
-A lightweight AI-powered data analysis assistant that converts natural language into SQL queries, interactive charts, and insights.
+A local AI-powered workspace that turns natural-language questions into validated SQL, query results, and interactive charts.
 
 ## Features
 
-- Natural language to SQL generation, validation, and execution.
-- Auto and Generate SQL modes with distinct response hierarchies.
-- Compact KPI cards for single-value results, interactive tables, and charts.
-- Multiple file uploads and read-only database connections.
-- 14 AI providers with model discovery, selection, and local/cloud support.
-- Automatic SQL error correction and safe read-only validation.
-- Chat history management with search and compact Rename/Delete menu.
-- Result exports (CSV, Excel, SQL, interactive HTML chart).
-- Persistent local configuration and conversation history.
-- Minimal light and dark modes with local-first privacy controls.
+- Auto and Generate SQL modes, safe read-only execution, and SQL correction.
+- CSV, TSV, Excel, JSON, Parquet; DuckDB, SQLite, PostgreSQL, MySQL, SQL Server.
+- 14 local and cloud AI providers, model discovery, and saved configuration.
+- Conversation history, schema preview, business glossary, and query caching.
+- Interactive charts, result tables, SQL, CSV/Excel/HTML exports, and light/dark modes.
 
-## Screenshots
+## Interface
 
-### Chat Interface
+![Text-to-SQL workspace](docs/screenshots/chat-interface.png)
 
-![Text-to-SQL Agent chat interface](docs/screenshots/chat-interface.png)
+![Query result (synthetic example)](docs/screenshots/query-results.png)
 
-### Query Results
+## Quick start
 
-![Text-to-SQL Agent query results](docs/screenshots/query-results.png)
-
-## Supported Data Sources
-
-| Files | Databases |
-|---|---|
-| CSV, TSV, Excel, JSON, Parquet | DuckDB, SQLite, PostgreSQL, MySQL, SQL Server |
-
-## AI Providers
-
-NVIDIA NIM, OpenAI, Anthropic, Gemini, DeepSeek, Groq, OpenRouter, Mistral, xAI, Together AI, Hugging Face, Ollama, LM Studio, and custom OpenAI-compatible endpoints.
-
-## Installation
-
-```bash
+```powershell
 git clone https://github.com/satyearth/aiagent-text-to-sql.git
 cd aiagent-text-to-sql
 python -m venv .venv
-```
-
-Windows:
-
-```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\.venv\Scripts\python.exe app.py
 ```
 
-Linux/macOS:
+Open **http://127.0.0.1:8501**. Use `--port 8502` if the default port is occupied. On Linux/macOS, use `.venv/bin/python` instead.
 
-```bash
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m streamlit run app.py
-```
-
-External database connections require optional drivers. Linux/macOS instructions are provided but have not been independently tested.
+Already installed? Pull the latest changes, install the updated requirements in your existing virtual environment, and launch with `python app.py`. The old Streamlit launch command is no longer used.
 
 ## Usage
 
-1. Select an AI provider and configure your API key in Settings.
-2. Upload a dataset or connect a database.
-3. Ask questions in natural language.
-4. Explore SQL queries, results, charts, and insights.
+1. Open Settings, select your provider, configure a model and save your API key.
+2. Upload data or connect a read-only database.
+3. Ask a question, then inspect results, charts, or generated SQL.
 
-Example questions:
+Example: *Which products generated the most revenue last month?*
 
-- What is the total revenue?
-- Show monthly sales trends.
-- Which products generate the highest profit?
+## Providers
 
-## Technology Stack
+NVIDIA NIM, OpenAI, Anthropic, Gemini, DeepSeek, Groq, OpenRouter, Mistral, xAI, Together AI, Hugging Face, Ollama, LM Studio, and custom OpenAI-compatible endpoints.
 
-Python · Streamlit · DuckDB · SQLGlot · Pandas · Plotly
+Remote databases require their optional drivers: `psycopg[binary]`, `pymysql`, or `pyodbc`.
 
-## Security & Privacy
+## Privacy
 
-- Read-only SQL validation and restricted local execution.
-- API keys saved locally in `.env` (plaintext, excluded from Git).
-- Dataset sample and result sharing disabled by default.
-- Cloud providers receive questions and permitted context.
-- Local AI inference supported through Ollama and LM Studio.
-- External databases should use read-only credentials.
+The server binds to loopback only. API keys are saved locally in plaintext `.env` (ignored by Git). Saved conversations and bounded results are stored in `.analyst_state.json`. Uploaded data is in memory; reconnect after restarting. Questions and enabled context are sent to the selected AI provider. Samples and result sharing are off by default. Use read-only database credentials. SQL generated for a previous connection must be regenerated before execution on a new source.
 
-## Verification
+## Stack
 
-35 regression tests passed. NVIDIA NIM, DuckDB, and SQLite were live-tested. Other AI provider and external database integrations were mock-tested.
+Python · FastAPI · DuckDB · SQLGlot · Pandas · Plotly · HTML/CSS/JavaScript
 
-Known issues: Pillow advisories (`GHSA-rr9w-vmjp-9cg9` / `CVE-2026-137940`) remain pending a compatible patched release.
+Run regression tests: `python -m unittest test_regression -q`.

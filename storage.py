@@ -98,7 +98,7 @@ def save_local_state(
     """Persist non-secret preferences, scoped business glossary, and bounded conversations."""
     try:
         convs_out = []
-        for cid, conv in list(conversations.items())[:50]:
+        for cid, conv in sorted(conversations.items(), key=lambda item: item[1].get("updated_at", ""), reverse=True)[:50]:
             convs_out.append(
                 {
                     "id": cid,
@@ -122,7 +122,9 @@ def save_local_state(
             "conversations": convs_out,
             "active_conv_id": active_conv_id,
         }
-        STATE_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temp = STATE_PATH.with_suffix(".json.tmp")
+        temp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temp.replace(STATE_PATH)
     except Exception:
         pass
 
