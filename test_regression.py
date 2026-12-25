@@ -731,7 +731,7 @@ class ProviderVizStorageTests(unittest.TestCase):
 
 
 class MockedSubmissionLifecycleTests(unittest.TestCase):
-    """Regression coverage for missing assistant response, timeouts, and two-phase AppTest lifecycle."""
+    """Regression coverage for missing assistant response, timeouts, and HTTP submission lifecycle."""
 
     def test_openai_client_disables_hidden_sdk_retries_and_formats_timeout(self) -> None:
         from openai import APITimeoutError
@@ -785,86 +785,34 @@ class MockedSubmissionLifecycleTests(unittest.TestCase):
         finally:
             con.close()
 
-    def test_apptest_two_phase_submit_repeat_and_unanswered_recovery(self) -> None:
-        from streamlit.testing.v1 import AppTest
+    def test_http_submission_and_unanswered_recovery(self) -> None:
+        from fastapi.testclient import TestClient
+        from app import create_app
+        import time
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            tmp_state = Path(tmpdir) / ".analyst_state.json"
-            # Seed a conversation ending in an orphaned user turn (reproducing the missing-response state)
-            seeded = {
-                "theme": "dark",
-                "privacy": {"share_schema": True, "share_samples": False, "share_results": False},
-                "query_settings": dict(storage.DEFAULT_QUERY_SETTINGS),
-                "glossaries": {},
-                "conversations": [
-                    {
-                        "id": "conv1234",
-                        "title": "total rows",
-                        "updated_at": "2026-12-22T15:30:00",
-                        "dataset_names": ["sales"],
-                        "source_id": "local:sales",
-                        "structured_context": {},
-                        "messages": [{"role": "user", "content": "total rows"}],
-                    }
-                ],
-                "active_conv_id": "conv1234",
-            }
-            tmp_state.write_text(json.dumps(seeded), encoding="utf-8")
-
-            df_sales = pd.DataFrame({"id": list(range(1, 201)), "amount": [10.0] * 200})
-
-            def _fake_agent(**kwargs):
-                return {
-                    "success": True,
-                    "mode": "Auto",
-                    "executed": True,
-                    "sql": "SELECT COUNT(*) AS total_rows FROM sample_sales",
-                    "df": pd.DataFrame({"total_rows": [200]}),
-                    "row_count": 1,
-                    "truncated": False,
-                    "exec_ms": 1.2,
-                    "cached": False,
-                    "kpis": [{"label": "Total Rows", "value": "200"}],
-                    "insight": "Returned **1 row(s)** across **1 column(s)**. **total_rows**: 200.",
-                    "warnings": [],
-                    "assumptions": [],
-                    "verification": {"notes": []},
-                    "steps": ["Executed DUCKDB SQL (1 rows, 1.2 ms)"],
-                    "retries": 0,
-                    "attempts": [],
-                    "ai_calls": 1,
-                    "token_usage": {"total_tokens": 30},
-                }
-
+            tmp_state = Path(tmpdir) / "state.json"
+            conv = storage.make_conversation("Recovery")
+            conv["messages"] = [{"role": "user", "content": "total rows"}]
+            tmp_state.write_text(json.dumps({"conversations": [conv], "active_conv_id": conv["id"]}))
+            headers = {"X-Local-App": "1"}
             with patch.object(storage, "STATE_PATH", tmp_state), patch(
                 "ai_agent.chat_completion_with_usage",
-                return_value=("```sql\nSELECT COUNT(*) AS total_rows FROM sample_sales\n```", False, {"total_tokens": 20}),
+                return_value=("SELECT COUNT(*) AS total_rows FROM sales", False, {"total_tokens": 20}),
             ):
-                at = AppTest.from_file("app.py", default_timeout=20).run()
-                at.session_state["tables"] = {"sample_sales": df_sales}
-                at.session_state["duckdb_con"] = sql_engine.build_duckdb_connection({"sample_sales": df_sales})
-                at.session_state["active_table"] = "sample_sales"
-                at.session_state["active_model"] = "mock-sql-model"
-                at.run()
-                self.assertFalse(at.exception)
-                # Trailing orphaned user turn MUST show recovery notice + Run question button
-                self.assertTrue(any("No assistant response" in w.value for w in at.warning))
-                rec_btns = [b for b in at.button if b.label == "Run question"]
-                self.assertEqual(len(rec_btns), 1)
-                rec_btns[0].click().run()
-                self.assertFalse(at.exception)
-                msgs = at.session_state["conversations"]["conv1234"]["messages"]
-                self.assertEqual([m["role"] for m in msgs], ["user", "assistant"])
-                self.assertEqual(int(msgs[1]["row_count"]), 1)
-
-                # Legitimate repeated identical question after completion MUST work and add a 2nd user+assistant pair
-                at.chat_input[0].set_value("total rows").run()
-                self.assertFalse(at.exception)
-                msgs_after = at.session_state["conversations"]["conv1234"]["messages"]
-                self.assertEqual([m["role"] for m in msgs_after], ["user", "assistant", "user", "assistant"])
-                self.assertEqual(msgs_after[3]["sql"], "SELECT COUNT(*) AS total_rows FROM sample_sales")
-
-                at.session_state["duckdb_con"].close()
+                client = TestClient(create_app(), base_url="http://localhost")
+                r = client.post("/api/upload", headers=headers, files=[("files", ("sales.csv", b"id,amount\n1,10\n2,20\n", "text/csv"))])
+                self.assertEqual(r.status_code, 200, r.text)
+                for params in ({"retry": True}, {"question": "total rows"}):
+                    r = client.post("/api/ask", headers=headers, json=params)
+                    self.assertEqual(r.status_code, 200, r.text)
+                    for _ in range(100):
+                        if not client.get("/api/status").json()["job"]:
+                            break
+                        time.sleep(0.05)
+                messages = client.get("/api/state").json()["active"]["messages"]
+                self.assertEqual([m["role"] for m in messages], ["user", "assistant", "user", "assistant"])
+                self.assertEqual(messages[-1]["table"]["data"], [[2]])
 
 
 class PolishAndErrorHandlingRegressionTests(unittest.TestCase):
@@ -918,61 +866,42 @@ class PolishAndErrorHandlingRegressionTests(unittest.TestCase):
         self.assertFalse(_is_redundant("There are 550 total rows, up 10% compared to last month.", kpis))
         self.assertTrue(_re.search(r"550", summary))
 
-    def test_apptest_retry_replaces_error_without_duplicating_user(self) -> None:
-        from streamlit.testing.v1 import AppTest
-        import tempfile
-        from pathlib import Path
+    def test_http_retry_and_key_persistence(self) -> None:
+        from app import create_app
+        from fastapi.testclient import TestClient
+        import time
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            tmp_state = Path(tmpdir) / "state.json"
-            df_sales = pd.DataFrame({"id": [1, 2], "amount": [10.0, 20.0]})
-            tmp_state.write_text(
-                json.dumps(
-                    {
-                        "theme": "light",
-                        "active_conv_id": "conv_retry",
-                        "conversations": [
-                            {
-                                "id": "conv_retry",
-                                "title": "Retry test",
-                                "messages": [
-                                    {"role": "user", "content": "count rows"},
-                                    {
-                                        "role": "assistant",
-                                        "error": "HTTP 503 (Service Unavailable): Temporary error.",
-                                        "error_type": "api",
-                                        "question": "count rows",
-                                    },
-                                ],
-                            }
-                        ],
-                    }
-                ),
-                encoding="utf-8",
-            )
-
-            with patch.object(storage, "STATE_PATH", tmp_state), patch(
+            state_path, env_path = Path(tmpdir) / "state.json", Path(tmpdir) / ".env"
+            conv = storage.make_conversation("Retry")
+            conv["messages"] = [{"role": "user", "content": "count rows"},
+                                {"role": "assistant", "error": "Temporary failure", "question": "count rows"}]
+            state_path.write_text(json.dumps({"conversations": [conv], "active_conv_id": conv["id"]}))
+            headers = {"X-Local-App": "1"}
+            with patch.object(storage, "STATE_PATH", state_path), patch.object(providers, "ENV_PATH", env_path), patch.dict("os.environ", {}, clear=True), patch(
                 "ai_agent.chat_completion_with_usage",
-                return_value=("```sql\nSELECT COUNT(*) AS total_rows FROM sales\n```", False, {"total_tokens": 15}),
+                return_value=("SELECT COUNT(*) AS total_rows FROM sales", False, {"total_tokens": 15}),
             ):
-                at = AppTest.from_file("app.py", default_timeout=20).run()
-                at.session_state["tables"] = {"sales": df_sales}
-                at.session_state["duckdb_con"] = sql_engine.build_duckdb_connection({"sales": df_sales})
-                at.session_state["active_table"] = "sales"
-                at.session_state["active_model"] = "mock-sql-model"
-                at.run()
-                self.assertFalse(at.exception)
-
-                retry_btns = [b for b in at.button if b.label == "Retry"]
-                self.assertEqual(len(retry_btns), 1)
-                retry_btns[0].click().run()
-                self.assertFalse(at.exception)
-
-                msgs = at.session_state["conversations"]["conv_retry"]["messages"]
-                self.assertEqual([m["role"] for m in msgs], ["user", "assistant"])
-                self.assertFalse(msgs[1].get("error"))
-                self.assertEqual(msgs[1]["sql"], "SELECT COUNT(*) AS total_rows FROM sales")
-                at.session_state["duckdb_con"].close()
+                c = TestClient(create_app(), base_url="http://localhost")
+                config = {"id": "nvidia", "action": "save", "model": "mock-model", "key": "synthetic-key"}
+                self.assertEqual(c.post("/api/provider", json=config).status_code, 403)
+                r = c.post("/api/provider", headers=headers, json=config)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertNotIn("synthetic-key", r.text)
+                self.assertIn("synthetic-key", env_path.read_text())
+                self.assertTrue(TestClient(create_app(), base_url="http://localhost").get("/api/state").json()["provider"]["has_key"])
+                self.assertEqual(c.post("/api/upload", headers=headers, files={"files": ("sales.csv", b"id,amount\n1,10\n", "text/csv")}).status_code, 200)
+                self.assertEqual(c.post("/api/ask", headers=headers, json={"retry": True}).status_code, 200)
+                for _ in range(100):
+                    if not c.get("/api/status").json()["job"]:
+                        break
+                    time.sleep(0.05)
+                messages = c.get("/api/state").json()["active"]["messages"]
+                self.assertEqual([m["role"] for m in messages], ["user", "assistant"])
+                self.assertFalse(messages[-1]["error"])
+                self.assertEqual(messages[-1]["table"]["data"], [[1]])
+                c.post("/api/provider", headers=headers, json={"id": "nvidia", "action": "remove"})
+                self.assertFalse(c.get("/api/state").json()["provider"]["has_key"])
 
 
 if __name__ == "__main__":

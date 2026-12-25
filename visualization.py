@@ -19,28 +19,28 @@ SUPPORTED_CHART_TYPES = [
     "Heatmap",
 ]
 
-# AnalysisLab-inspired restrained warm neutral themes + Blue / Orange / Teal data palette
+# Restrained workspace palette; contrasting data series remain distinct.
 ACCENT_BLUE = "#3569A8"
-ACCENT_ORANGE = "#F4510B"
-ACCENT_TEAL = "#16877C"
+ACCENT_ORANGE = "#BC7134"
+ACCENT_TEAL = "#328764"
 
 PALETTE_DARK = {
-    "bg": "#24231F",
-    "paper": "#24231F",
-    "text": "#F7F7F5",
-    "muted": "#AAA79E",
+    "bg": "#1C2520",
+    "paper": "#1C2520",
+    "text": "#EDF3EE",
+    "muted": "#B0BFB5",
     "grid": "rgba(247, 247, 245, 0.08)",
-    "border": "#35342F",
+    "border": "#34433A",
     "colors": [ACCENT_BLUE, ACCENT_TEAL, ACCENT_ORANGE, "#7C9CBF", "#6FA89E", "#C4835E"],
 }
 
 PALETTE_LIGHT = {
     "bg": "#FFFFFF",
     "paper": "#FFFFFF",
-    "text": "#171714",
-    "muted": "#6B6961",
+    "text": "#202A25",
+    "muted": "#52625A",
     "grid": "rgba(23, 23, 20, 0.08)",
-    "border": "#E1DFD9",
+    "border": "#DCE3DF",
     "colors": [ACCENT_BLUE, ACCENT_TEAL, ACCENT_ORANGE, "#5C84B8", "#3D9C92", "#D97543"],
 }
 

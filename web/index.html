@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Text-to-SQL Agent</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <button id="scrim" class="scrim" aria-label="Close navigation" hidden></button>
+    <aside id="sidebar" class="sidebar" aria-label="Navigation">
+      <div class="brand">
+        <span class="brand-mark" data-icon="database"></span>
+        <div class="brand-text">Text-to-SQL <span>Agent</span></div>
+        <button id="collapse-sidebar" class="icon-btn" title="Collapse sidebar" aria-label="Collapse sidebar" data-icon="panel"></button>
+      </div>
+      <div class="side-main">
+        <button id="new-chat" class="btn primary new-chat"><span data-icon="plus"></span> New chat <span class="shortcut">Alt N</span></button>
+        <label class="search"><span data-icon="search"></span><input id="search" placeholder="Search chats" aria-label="Search chats"></label>
+        <div class="section-heading">Workspace</div>
+        <button id="data-nav" class="nav-btn"><span data-icon="database"></span><span>Data sources</span><span id="source-count" class="count"></span><span data-icon="chevron-right"></span></button>
+        <div id="sidebar-sources" class="source-list"></div>
+        <div class="section-heading history-heading">Conversations</div>
+        <div id="history" class="history"></div>
+      </div>
+      <div class="side-footer">
+        <button id="settings-nav" class="nav-btn"><span data-icon="settings"></span>Settings</button>
+        <button id="theme-toggle" class="nav-btn"><span data-icon="moon"></span><span>Dark mode</span></button>
+        <div class="local-label"><span class="status-dot"></span> Local workspace</div>
+      </div>
+    </aside>
+    <main class="workspace">
+      <header class="topbar">
+        <div class="top-title">
+          <button id="open-sidebar" class="icon-btn" aria-label="Open sidebar" title="Open sidebar" data-icon="panel"></button>
+          <div id="chat-title" class="truncate">New chat</div>
+        </div>
+        <div class="top-actions">
+          <button id="model-button" class="model-button" title="Configure AI provider"><span class="status-dot"></span><div class="model-text"><span id="model-name">Configure model</span><small id="model-provider">NVIDIA NIM</small></div><span data-icon="chevron-down"></span></button>
+          <button id="data-top" class="icon-btn" aria-label="Manage data sources" title="Manage data sources" data-icon="database"></button>
+        </div>
+      </header>
+      <div id="workspace-body" class="workspace-body" aria-busy="true">
+        <div id="scroll-area" class="scroll-area">
+          <div id="welcome" class="welcome">
+            <div class="welcome-mark" data-icon="database"></div>
+            <h1>Ask your data.</h1>
+            <p class="welcome-description">Write questions in plain language. Get validated SQL and results from your own data.</p>
+            <div id="connect-card" class="connect-card">
+              <span class="connect-icon" data-icon="upload"></span>
+              <div><strong>Connect a data source</strong><p>Upload a file or connect a read-only database.</p></div>
+              <button id="connect-welcome" class="btn secondary">Connect <span data-icon="arrow-right"></span></button>
+            </div>
+            <div id="suggestions" class="suggestions" hidden></div>
+          </div>
+          <div id="messages" class="messages" aria-live="polite" hidden></div>
+        </div>
+        <div id="composer-dock" class="composer-dock">
+          <form id="composer" class="composer">
+            <label for="question" class="sr-only">Your question</label>
+            <textarea id="question" placeholder="Ask a question about your data…" rows="2" maxlength="12000"></textarea>
+            <div class="composer-toolbar">
+              <div class="composer-left">
+                <button type="button" id="attach" class="icon-btn" aria-label="Attach data" title="Attach data" data-icon="paperclip"></button>
+                <span class="toolbar-divider"></span>
+                <div class="mode-switch" role="group" aria-label="Query mode">
+                  <button type="button" data-mode="Auto" aria-pressed="true">Auto</button>
+                  <button type="button" data-mode="Generate SQL" aria-pressed="false">Generate SQL</button>
+                </div>
+                <span id="composer-source" class="composer-source truncate"></span>
+              </div>
+              <button id="send" class="icon-btn send-btn" type="submit" aria-label="Send question" title="Send question" data-icon="arrow-up" disabled></button>
+            </div>
+          </form>
+          <div class="composer-caption"><span id="composer-note">Connect a data source to get started.</span><span>AI can make mistakes. Verify important results.</span></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <dialog id="modal" class="dialog" aria-labelledby="dialog-title">
+    <header class="dialog-header"><div><h2 id="dialog-title"></h2><p id="dialog-subtitle"></p></div><button id="close-modal" class="icon-btn" data-icon="x" aria-label="Close dialog"></button></header>
+    <div id="dialog-content" class="dialog-content"></div>
+    <div id="dialog-feedback" class="feedback" role="status" hidden></div>
+  </dialog>
+  <dialog id="confirm" class="confirm-dialog" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2><p id="confirm-text"></p><div id="confirm-input"></div>
+    <div class="form-actions"><button id="confirm-cancel" class="btn secondary">Cancel</button><button id="confirm-ok" class="btn primary">Confirm</button></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

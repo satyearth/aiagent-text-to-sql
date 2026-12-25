@@ -37,3 +37,4 @@ exports/
 .gemini/
 .DS_Store
 Thumbs.db
+.analyst_state.json.tmp
