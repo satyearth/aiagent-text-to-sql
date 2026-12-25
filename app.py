@@ -248,7 +248,11 @@ def create_app():
     async def local_only(request: Request, call_next):
         # Prevent cross-site requests / DNS rebinding against the credential-bearing local service.
         host = request.headers.get("host", "")
-        if urlsplit("//" + host).hostname not in {"localhost", "127.0.0.1", "::1"}:
+        try:
+            hostname = urlsplit("//" + host).hostname
+        except ValueError:
+            return JSONResponse({"detail": "Invalid Host header."}, 400)
+        if hostname not in {"localhost", "127.0.0.1", "::1"}:
             return JSONResponse({"detail": "Local access only."}, 403)
         if request.url.path.startswith("/api/"):
             origin = request.headers.get("origin")
@@ -518,7 +522,10 @@ def create_app():
             if not m.get("sql") or m.get("executed"):
                 fail("No pending SQL to execute.")
             res = execute_generated_sql(w.con, m["sql"], set(w.meta), w.dialect)
-            res.pop("success", None)
+            ok = bool(res.pop("success", False))
+            if ok:
+                m.pop("error", None)
+                m.pop("error_type", None)
             m.update(res)
             w.persist()
             return w.snapshot()

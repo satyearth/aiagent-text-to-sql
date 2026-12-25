@@ -74,7 +74,7 @@ function chatMenu(anchor,c){
   closeMenu();menu=el("div","menu");
   menu.append(
     button("Rename",()=>{closeMenu();confirmDialog("Rename chat","Choose a name for this conversation.",c.title,"Save",v=>chatAction("rename",c.id,v));},"ghost","edit"),
-    button("Delete",()=>{closeMenu();confirmDialog("Delete chat?","This conversation will be removed from local history.",null,"Delete",()=>chatAction("delete",c.id));},"ghost","trash"));
+    button("Delete",()=>{closeMenu();confirmDialog("Delete chat?","This conversation will be removed from local history.",null,"Delete",()=>chatAction("delete",c.id));},"danger-ghost","trash"));
   document.body.append(menu);const r=anchor.getBoundingClientRect(),m=menu.getBoundingClientRect();
   menu.style.left=Math.max(8,Math.min(r.left,innerWidth-m.width-8))+"px";menu.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-m.height-8))+"px";
   menu.querySelector("button").focus();
@@ -161,9 +161,22 @@ function tableView(data){
   for(const [idx,col] of data.columns.entries()){const values=(data.data||[]).map(r=>r[idx]).filter(v=>v!==null);const h=el("th",values.length&&values.every(v=>typeof v==="number")?"num":"",col);h.scope="col";head.append(h);}
   thead.append(head);table.append(thead);
   for(const row of data.data||[]){const tr=el("tr");for(const v of row){const text=formatNum(v);const td=el("td",typeof v==="number"?"num":"",text);td.title=text;tr.append(td);}body.append(tr);}
-  table.append(body);wrap.append(table);const result=el("div");result.append(wrap,el("div","table-note",(data.data?.length||0).toLocaleString()+" displayed rows · "+data.columns.length+" columns"));return result;
+  table.append(body);wrap.append(table);const nRows=data.data?.length||0,nCols=data.columns.length;const result=el("div");result.append(wrap,el("div","table-note",nRows.toLocaleString()+" displayed "+(nRows===1?"row":"rows")+" · "+nCols+" "+(nCols===1?"column":"columns")));return result;
 }
-function codeBlock(sql){const area=el("div","code-area"),pre=el("pre");pre.append(el("code","",sql));area.append(pre);return area;}
+const SQL_TOKEN_RE=/(--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|\b(?:SELECT|FROM|WHERE|JOIN|LEFT|RIGHT|INNER|OUTER|CROSS|FULL|ON|AS|AND|OR|NOT|IN|IS|NULL|LIKE|ILIKE|BETWEEN|CASE|WHEN|THEN|ELSE|END|GROUP|BY|HAVING|ORDER|ASC|DESC|LIMIT|OFFSET|TOP|DISTINCT|UNION|INTERSECT|EXCEPT|ALL|WITH|RECURSIVE|OVER|PARTITION|ROWS|RANGE|UNBOUNDED|PRECEDING|FOLLOWING|CURRENT|ROW|CAST|COALESCE|NULLIF|ROUND|COUNT|SUM|AVG|MIN|MAX|EXTRACT|DATE_TRUNC|TRUE|FALSE|EXISTS)\b|\b\d+(?:\.\d+)?\b)/gi;
+function codeBlock(sql){
+  const area=el("div","code-area"),pre=el("pre"),code=el("code"),src=String(sql||"");
+  let last=0;SQL_TOKEN_RE.lastIndex=0;
+  for(const m of src.matchAll(SQL_TOKEN_RE)){
+    if(m.index>last)code.append(document.createTextNode(src.slice(last,m.index)));
+    const tok=m[0];
+    const cls=tok.startsWith("--")||tok.startsWith("/*")?"tok-com":tok.startsWith("'")?"tok-str":/^\d/.test(tok)?"tok-num":tok.startsWith('"')?"":"tok-kw";
+    code.append(cls?el("span",cls,tok):document.createTextNode(tok));
+    last=m.index+tok.length;
+  }
+  if(last<src.length)code.append(document.createTextNode(src.slice(last)));
+  pre.append(code);area.append(pre);return area;
+}
 function details(title,body){const d=el("details","details"),s=el("summary","",title);d.append(s,body);return d;}
 function assistantFrame(){const wrapper=el("div","message"),header=el("div","answer-header"),mark=icon("database");mark.classList.add("brand-mark");header.append(mark,el("span","","Text-to-SQL Agent"));const content=el("div","answer-content");wrapper.append(header,content);return [wrapper,content];}
 function copy(text){navigator.clipboard.writeText(text).then(()=>toast("Copied to clipboard."),()=>toast("Clipboard unavailable. Select and copy the text manually."));}
@@ -185,9 +198,10 @@ async function drawChart(host,cid,idx,kind){
 function download(cid,idx,format,kind){const a=el("a");a.href="/api/result/"+encodeURIComponent(cid)+"/"+idx+"/export?format="+encodeURIComponent(format)+"&kind="+encodeURIComponent(kind||"Auto");a.download="";document.body.append(a);a.click();a.remove();}
 function resultPanel(m,cid,idx){
   const panel=el("div","result-panel");
-  const key=cid+":"+idx, prefs=resultUI.get(key)||{tab:m.chart_types?.length>1?"Chart":m.table?"Table":"SQL",kind:m.chart_types?.includes(m.chart_hint)?m.chart_hint:"Auto"};
+  const key=cid+":"+idx, scalarOnly=!!(m.kpis?.length&&m.table?.data?.length===1&&m.sql);
+  const prefs=resultUI.get(key)||{tab:m.chart_types?.length>1?"Chart":scalarOnly?"SQL":m.table?"Table":"SQL",kind:m.chart_types?.includes(m.chart_hint)?m.chart_hint:"Auto"};
   resultUI.set(key,prefs);
-  if(m.kpis?.length){const kpis=el("div","kpis");for(const k of m.kpis){const item=el("div","kpi");item.append(el("div","kpi-label",k.label),el("div","kpi-value",k.value));kpis.append(item);}panel.append(kpis);}
+  if(m.kpis?.length){const kpis=el("div","kpis");for(const k of m.kpis){const item=el("div","kpi"),valStr=String(k.value??""),isNum=/^[-+$€£₹]?\d[\d,.\s]*%?$/.test(valStr.trim());item.append(el("div","kpi-label",k.label),el("div","kpi-value"+(isNum?"":" kpi-value--text"),valStr));kpis.append(item);}panel.append(kpis);}
   const available=[];if(m.table)available.push("Table");if(m.table&&m.chart_types?.length>1)available.push("Chart");if(m.sql)available.push("SQL");
   if(!available.length)return panel;
   if(!available.includes(prefs.tab))prefs.tab=available[0];
@@ -216,7 +230,7 @@ function renderMessages(){
       if(scalar&&m.insight){const text=m.insight.replace(/\*\*/g,"");if(!m.kpis.every(k=>text.includes(k.value)))content.append(prose(m.insight));}
       if(m.queries?.length){const group=el("div");for(const q of m.queries){const b=el("div");b.append(codeBlock(q.sql));if(q.table)b.append(tableView(q.table));group.append(details(q.title,b));}content.append(group);}
       if(!m.executed&&m.sql){const active=m.source_id===state.data.source_id;const run=button("Run SQL",async()=>{run.disabled=true;run.textContent="Running…";await mutate("result/"+encodeURIComponent(cid)+"/"+idx+"/run",{});},"primary small","play");run.disabled=busy||!active;const bar=el("div","actions");bar.append(run,el("span","metadata",active?"Review the validated read-only query before execution.":"Reconnect and regenerate this query for the current source."));content.append(bar);}
-      const meta=[];if(m.row_count!==null&&m.row_count!==undefined)meta.push(formatNum(m.row_count)+(m.truncated?"+":"")+" rows");if(m.cached)meta.push("Cached");else if(m.exec_ms!==null&&m.exec_ms!==undefined)meta.push(formatNum(m.exec_ms)+" ms");if(m.retries)meta.push(m.retries+" correction(s)");
+      const meta=[];if(m.row_count!==null&&m.row_count!==undefined){const rc=Number(m.row_count);meta.push(formatNum(m.row_count)+(m.truncated?"+":"")+" "+(rc===1&&!m.truncated?"row":"rows"));}if(m.cached)meta.push("Cached");else if(m.exec_ms!==null&&m.exec_ms!==undefined)meta.push(formatNum(m.exec_ms)+" ms");if(m.retries)meta.push(m.retries+" "+(m.retries===1?"correction":"corrections"));
       if(meta.length)content.append(el("div","metadata",meta.join(" · ")));
       if(!m.insight&&!m.sql&&!m.table&&!m.queries?.length)content.append(prose("No rows or explanation were returned."));
     }
@@ -324,7 +338,7 @@ function providerPanel(panel){
     tools.append(button("Refresh models",()=>modalWork(panel,"Fetching available models…",async()=>{const res=await api("provider",data("discover"));discover.replaceChildren(el("option","","Choose a discovered model"));discover.firstChild.value="";for(const m of res.models){const o=el("option","",m);o.value=m;discover.append(o);}if(!model.value&&res.models.length){model.value=res.models[0];discover.value=res.models[0];}feedback(res.models.length+" models found. Select one or enter a model ID.");}),"secondary","refresh"),
       button("Test connection",()=>modalWork(panel,"Testing connection…",async()=>{const r=await api("provider",data("test"));feedback(r.message,!r.ok);}),"secondary"));
     const footer=el("div","form-actions");
-    const remove=button("Remove saved key",()=>confirmDialog("Remove API key?","The saved key for "+cfg.name+" will be removed from this device.",null,"Remove",()=>modalWork(panel,"Removing key…",async()=>{const r=await api("provider",data("remove"));key.value="";state=await api("state");render();populate(r);feedback("Saved key removed.");})),"ghost");
+    const remove=button("Remove saved key",()=>confirmDialog("Remove API key?","The saved key for "+cfg.name+" will be removed from this device.",null,"Remove",()=>modalWork(panel,"Removing key…",async()=>{const r=await api("provider",data("remove"));key.value="";state=await api("state");render();populate(r);feedback("Saved key removed.");})),"danger-ghost");
     remove.disabled=!cfg.has_key;footer.append(remove,el("span","spacer"),button("Save configuration",()=>modalWork(panel,"Saving configuration…",async()=>{state=await api("provider",data("save"));render();populate(state.provider);feedback("Configuration saved locally.");}),"primary","check"));
     body.append(keyLabel,urlLabel,modelLabel,discoverLabel,tools,footer);
   }
