@@ -19,29 +19,37 @@ SUPPORTED_CHART_TYPES = [
     "Heatmap",
 ]
 
-# Restrained workspace palette; contrasting data series remain distinct.
-ACCENT_BLUE = "#3569A8"
-ACCENT_ORANGE = "#BC7134"
-ACCENT_TEAL = "#328764"
+# FigCraft master design system palette; peak bar uses primary sage, peers use muted sage.
+ACCENT_PRIMARY_LIGHT = "#416B59"
+ACCENT_PRIMARY_DARK = "#A3CEB6"
+ACCENT_MUTED_LIGHT = "#718F7E"
+ACCENT_MUTED_DARK = "#658976"
+ACCENT_BLUE = "#3B6B8C"
+ACCENT_ORANGE = "#B8733B"
+ACCENT_TEAL = "#447862"
 
 PALETTE_DARK = {
-    "bg": "#1C2520",
-    "paper": "#1C2520",
-    "text": "#EDF3EE",
-    "muted": "#B0BFB5",
-    "grid": "rgba(247, 247, 245, 0.08)",
-    "border": "#34433A",
-    "colors": [ACCENT_BLUE, ACCENT_TEAL, ACCENT_ORANGE, "#7C9CBF", "#6FA89E", "#C4835E"],
+    "bg": "#272824",
+    "paper": "#272824",
+    "text": "#F4F3ED",
+    "muted": "#ADAEA6",
+    "grid": "rgba(244, 243, 237, 0.08)",
+    "border": "#383934",
+    "peak": ACCENT_PRIMARY_DARK,
+    "bar_muted": ACCENT_MUTED_DARK,
+    "colors": ["#93CBA9", "#658976", "#C9A57C", "#7C9CBF", "#B5A8CF", "#C48D7A"],
 }
 
 PALETTE_LIGHT = {
     "bg": "#FFFFFF",
     "paper": "#FFFFFF",
-    "text": "#202A25",
-    "muted": "#52625A",
-    "grid": "rgba(23, 23, 20, 0.08)",
-    "border": "#DCE3DF",
-    "colors": [ACCENT_BLUE, ACCENT_TEAL, ACCENT_ORANGE, "#5C84B8", "#3D9C92", "#D97543"],
+    "text": "#242421",
+    "muted": "#686A62",
+    "grid": "rgba(36, 36, 33, 0.08)",
+    "border": "#E2E1DA",
+    "peak": ACCENT_PRIMARY_LIGHT,
+    "bar_muted": ACCENT_MUTED_LIGHT,
+    "colors": ["#447862", "#718F7E", "#87501A", "#3B6B8C", "#6F4A86", "#A25842"],
 }
 
 
@@ -79,14 +87,15 @@ def _apply_theme(fig: go.Figure, theme: str = "dark", title: str = "") -> go.Fig
     return fig
 
 
-def _highlight_peak_bar(fig: go.Figure, values: pd.Series) -> None:
-    """Apply AnalysisLab-style restrained Blue bars with the single peak highlighted in Orange."""
+def _highlight_peak_bar(fig: go.Figure, values: pd.Series, theme: str = "dark") -> None:
+    """Apply FigCraft palette: muted sage bars with the single peak highlighted in primary sage."""
     try:
         numeric = pd.to_numeric(values, errors="coerce")
         if numeric.notna().sum() < 2 or not fig.data or fig.data[0].type != "bar":
             return
+        pal = PALETTE_DARK if theme == "dark" else PALETTE_LIGHT
         max_pos = int(numeric.fillna(float("-inf")).values.argmax())
-        colors = [ACCENT_ORANGE if i == max_pos else ACCENT_BLUE for i in range(len(numeric))]
+        colors = [pal["peak"] if i == max_pos else pal["bar_muted"] for i in range(len(numeric))]
         fig.update_traces(marker_color=colors, marker_line_width=0)
     except Exception:
         pass
@@ -250,7 +259,7 @@ def build_chart(
             bar_df = work.head(25)
             fig = px.bar(bar_df, x=x_col, y=y_col, color=color_col, color_discrete_sequence=seq)
             if color_col is None:
-                _highlight_peak_bar(fig, bar_df[y_col])
+                _highlight_peak_bar(fig, bar_df[y_col], theme)
             fig.update_xaxes(tickangle=-25)
             return _apply_theme(fig, theme, title or f"{y_col} by {x_col}")
 
@@ -259,7 +268,7 @@ def build_chart(
             plot_df = work.head(20).sort_values(y_col, ascending=True)
             fig = px.bar(plot_df, x=y_col, y=x_col, orientation="h", color=color_col, color_discrete_sequence=seq)
             if color_col is None:
-                _highlight_peak_bar(fig, plot_df[y_col])
+                _highlight_peak_bar(fig, plot_df[y_col], theme)
             return _apply_theme(fig, theme, title or f"{y_col} by {x_col}")
 
         if selected in ("Grouped Bar", "Stacked Bar"):

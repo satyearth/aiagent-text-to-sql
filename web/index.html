@@ -5,91 +5,214 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Text-to-SQL Agent</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23245e48'/%3E%3Cellipse cx='16' cy='10' rx='8' ry='3' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M8 10v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M8 16v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23416B59'/%3E%3Crect x='7' y='17' width='4.5' height='8' rx='2.25' fill='%2389A894'/%3E%3Crect x='13.75' y='12' width='4.5' height='13' rx='2.25' fill='%23FFFFFF'/%3E%3Crect x='20.5' y='7' width='4.5' height='18' rx='2.25' fill='%2389A894'/%3E%3C/svg%3E">
+  <link rel="preload" href="/static/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
-    <button id="scrim" class="scrim" aria-label="Close navigation" hidden></button>
+  <div id="app-shell" class="app-shell">
+    <button id="scrim" class="scrim" type="button" aria-label="Close navigation" hidden></button>
+
     <aside id="sidebar" class="sidebar" aria-label="Navigation">
-      <div class="brand">
-        <span class="brand-mark" data-icon="database"></span>
-        <div class="brand-text">Text-to-SQL <span>Agent</span></div>
-        <button id="collapse-sidebar" class="icon-btn" title="Collapse sidebar" aria-label="Collapse sidebar" data-icon="panel"></button>
+      <div class="sidebar-top">
+        <div class="brand">
+          <a href="#top" id="brand-home" class="brand-link" aria-label="Text to SQL home">
+            <span class="brand-mark" aria-hidden="true">
+              <i class="mark-bar mark-bar--1"></i>
+              <i class="mark-bar mark-bar--2"></i>
+              <i class="mark-bar mark-bar--3"></i>
+            </span>
+            <span class="brand-text">Text to SQL</span>
+          </a>
+          <button id="collapse-sidebar" class="icon-btn" type="button" title="Collapse sidebar" aria-label="Collapse sidebar" data-icon="panel"></button>
+        </div>
+
+        <div class="chat-tools">
+          <button id="new-chat" class="btn primary new-chat" type="button">
+            <span data-icon="pen"></span>
+            <span>New chat</span>
+            <span class="btn-kbd" aria-hidden="true">Alt N</span>
+          </button>
+
+          <button id="search-trigger" class="nav-btn search-trigger" type="button" aria-label="Search chats">
+            <span data-icon="search"></span>
+            <span class="nav-label">Search chats</span>
+            <kbd class="shortcut-badge">Ctrl K</kbd>
+          </button>
+
+          <button id="data-nav" class="nav-btn" type="button">
+            <span data-icon="database"></span>
+            <span class="nav-label">Datasets</span>
+            <span id="source-count" class="count-pill" hidden></span>
+          </button>
+          <div id="sidebar-sources" class="source-list" hidden></div>
+        </div>
+
+        <nav class="history-section" aria-label="Recent conversations">
+          <div id="history" class="history"></div>
+        </nav>
       </div>
-      <div class="side-main">
-        <button id="new-chat" class="btn primary new-chat"><span data-icon="plus"></span> New chat <span class="shortcut">Alt N</span></button>
-        <label class="search"><span data-icon="search"></span><input id="search" placeholder="Search chats" aria-label="Search chats"></label>
-        <div class="section-heading">Workspace</div>
-        <button id="data-nav" class="nav-btn"><span data-icon="database"></span><span>Data sources</span><span id="source-count" class="count"></span><span data-icon="chevron-right"></span></button>
-        <div id="sidebar-sources" class="source-list"></div>
-        <div class="section-heading history-heading">Conversations</div>
-        <div id="history" class="history"></div>
-      </div>
-      <div class="side-footer">
-        <button id="settings-nav" class="nav-btn"><span data-icon="settings"></span>Settings</button>
-        <button id="theme-toggle" class="nav-btn"><span data-icon="moon"></span><span>Dark mode</span></button>
-        <div class="local-label"><span class="status-dot"></span> Local workspace</div>
+
+      <div class="sidebar-footer">
+        <button id="settings-nav" class="nav-btn footer-nav" type="button">
+          <span data-icon="key"></span>
+          <span class="nav-label">Provider &amp; API</span>
+        </button>
+        <div class="sidebar-divider" role="separator"></div>
+        <div class="workspace-row">
+          <button id="workspace-settings" class="workspace-card" type="button" aria-label="Open workspace settings">
+            <span class="workspace-avatar" aria-hidden="true">
+              <span data-icon="sliders"></span>
+            </span>
+            <span class="workspace-meta">
+              <strong id="workspace-status">Local workspace</strong>
+              <small id="workspace-provider">No model selected</small>
+            </span>
+            <span class="workspace-more" data-icon="more"></span>
+          </button>
+        </div>
       </div>
     </aside>
-    <main class="workspace">
+
+    <main class="workspace" id="top">
       <header class="topbar">
-        <div class="top-title">
-          <button id="open-sidebar" class="icon-btn" aria-label="Open sidebar" title="Open sidebar" data-icon="panel"></button>
-          <div id="chat-title" class="truncate">New chat</div>
+        <div class="top-left">
+          <button id="open-sidebar" class="icon-btn top-icon" type="button" aria-label="Open navigation" title="Open navigation" data-icon="panel"></button>
+          <button id="back-home" class="icon-btn top-icon" type="button" aria-label="Back to new chat" title="Back to new chat" data-icon="back" hidden></button>
+          <span id="topbar-brand" class="topbar-brand">Text-to-SQL Agent</span>
+          <div id="chat-title" class="topbar-title truncate" hidden>New chat</div>
         </div>
-        <div class="top-actions">
-          <button id="model-button" class="model-button" title="Configure AI provider"><span class="status-dot"></span><div class="model-text"><span id="model-name">Configure model</span><small id="model-provider">NVIDIA NIM</small></div><span data-icon="chevron-down"></span></button>
-          <button id="data-top" class="icon-btn" aria-label="Manage data sources" title="Manage data sources" data-icon="database"></button>
+
+        <div class="top-right">
+          <button id="data-top" class="icon-btn top-icon" type="button" aria-label="Inspect datasets" title="Inspect datasets" data-icon="table" hidden></button>
+          <button id="model-button" class="model-pill" type="button" title="Configure AI provider">
+            <span class="status-dot off" aria-hidden="true"></span>
+            <span class="model-label truncate" id="model-name">Configure model</span>
+            <span class="model-sep" aria-hidden="true">·</span>
+            <span class="model-provider truncate" id="model-provider">Provider</span>
+          </button>
+          <button id="provider-top" class="icon-btn top-icon mobile-only" type="button" aria-label="Provider and API settings" title="Provider & API" data-icon="key"></button>
+          <button id="theme-toggle" class="icon-btn top-icon" type="button" aria-label="Toggle dark mode" title="Dark mode" data-icon="moon"></button>
         </div>
       </header>
+
       <div id="workspace-body" class="workspace-body" aria-busy="true">
         <div id="scroll-area" class="scroll-area">
-          <div id="welcome" class="welcome">
-            <div class="welcome-mark" data-icon="database"></div>
-            <h1>Ask your data.</h1>
-            <p class="welcome-description">Write questions in plain language. Get validated SQL and results from your own data.</p>
-            <div id="connect-card" class="connect-card">
-              <span class="connect-icon" data-icon="upload"></span>
-              <div><strong>Connect a data source</strong><p>Upload a file or connect a read-only database.</p></div>
-              <button id="connect-welcome" class="btn secondary">Connect <span data-icon="arrow-right"></span></button>
+          <section id="welcome" class="welcome" aria-label="Start a new query">
+            <div class="greeting">
+              <div class="signature-mark" aria-hidden="true">
+                <i class="sig-bar sig-h1 sig-pale"></i>
+                <i class="sig-bar sig-h2 sig-pale"></i>
+                <i class="sig-bar sig-h3 sig-series"></i>
+                <i class="sig-bar sig-h4 sig-primary"></i>
+                <i class="sig-bar sig-h5 sig-primary"></i>
+                <i class="sig-bar sig-h1 sig-pale"></i>
+                <i class="sig-bar sig-h2 sig-pale"></i>
+                <i class="sig-bar sig-h3 sig-series"></i>
+                <i class="sig-bar sig-h4 sig-primary"></i>
+                <i class="sig-bar sig-h5 sig-primary"></i>
+              </div>
+              <h1 class="welcome-title">What would you like to query?</h1>
             </div>
+
+            <div class="welcome-composer-slot" id="welcome-composer-slot"></div>
+
+            <div id="connect-banner" class="connect-banner">
+              <div class="connect-banner-info">
+                <span class="connect-chip" data-icon="database"></span>
+                <div>
+                  <strong>Connect a data source</strong>
+                  <p>Upload CSV, TSV, Excel, JSON or Parquet files, or connect a read-only database.</p>
+                </div>
+              </div>
+              <button id="connect-welcome" class="btn secondary small" type="button">
+                <span>Connect</span>
+                <span data-icon="arrow-right"></span>
+              </button>
+            </div>
+
             <div id="suggestions" class="suggestions" hidden></div>
-          </div>
-          <div id="messages" class="messages" aria-live="polite" hidden></div>
+          </section>
+
+          <section id="messages" class="messages" aria-live="polite" aria-label="Conversation" hidden></section>
         </div>
+
         <div id="composer-dock" class="composer-dock">
-          <form id="composer" class="composer">
+          <form id="composer" class="composer" novalidate>
             <label for="question" class="sr-only">Your question</label>
-            <textarea id="question" placeholder="Ask a question about your data…" rows="2" maxlength="12000"></textarea>
+            <textarea id="question" placeholder="Ask a question in plain language…" rows="1" maxlength="12000"></textarea>
             <div class="composer-toolbar">
               <div class="composer-left">
-                <button type="button" id="attach" class="icon-btn" aria-label="Attach data" title="Attach data" data-icon="paperclip"></button>
-                <span class="toolbar-divider"></span>
-                <div class="mode-switch" role="group" aria-label="Query mode">
-                  <button type="button" data-mode="Auto" aria-pressed="true">Auto</button>
-                  <button type="button" data-mode="Generate SQL" aria-pressed="false">Generate SQL</button>
-                </div>
-                <span id="composer-source" class="composer-source truncate"></span>
+                <button type="button" id="attach" class="composer-upload-btn" aria-label="Upload dataset" title="Upload dataset or connect database">
+                  <span data-icon="upload"></span>
+                  <span class="upload-label-full">Upload dataset</span>
+                  <span class="upload-label-short">Upload</span>
+                </button>
+                <span id="composer-source" class="source-pill truncate" hidden></span>
               </div>
-              <button id="send" class="icon-btn send-btn" type="submit" aria-label="Send question" title="Send question" data-icon="arrow-up" disabled></button>
+              <div class="composer-right">
+                <div class="mode-menu-wrap">
+                  <button type="button" id="mode-button" class="mode-trigger" aria-haspopup="listbox" aria-expanded="false" title="Query mode">
+                    <span id="mode-label">Auto</span>
+                    <span data-icon="chevron-down"></span>
+                  </button>
+                </div>
+                <button id="send" class="send-btn" type="submit" aria-label="Send question" title="Send question" data-icon="arrow-up" disabled></button>
+              </div>
             </div>
           </form>
-          <div class="composer-caption"><span id="composer-note">Connect a data source to get started.</span><span>AI can make mistakes. Verify important results.</span></div>
         </div>
+
+        <footer class="workspace-footer">
+          <span class="footer-note-full">Text-to-SQL Agent can make mistakes. Verify important results.</span>
+          <span class="footer-note-short">Verify important results</span>
+        </footer>
       </div>
     </main>
   </div>
+
   <dialog id="modal" class="dialog" aria-labelledby="dialog-title">
-    <header class="dialog-header"><div><h2 id="dialog-title"></h2><p id="dialog-subtitle"></p></div><button id="close-modal" class="icon-btn" data-icon="x" aria-label="Close dialog"></button></header>
+    <header class="dialog-header">
+      <div class="dialog-heading">
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-subtitle"></p>
+      </div>
+      <button id="close-modal" class="icon-btn" type="button" data-icon="x" aria-label="Close dialog"></button>
+    </header>
     <div id="dialog-content" class="dialog-content"></div>
     <div id="dialog-feedback" class="feedback" role="status" hidden></div>
   </dialog>
-  <dialog id="confirm" class="confirm-dialog" aria-labelledby="confirm-title">
-    <h2 id="confirm-title"></h2><p id="confirm-text"></p><div id="confirm-input"></div>
-    <div class="form-actions"><button id="confirm-cancel" class="btn secondary">Cancel</button><button id="confirm-ok" class="btn primary">Confirm</button></div>
+
+  <dialog id="search-dialog" class="dialog search-dialog" aria-labelledby="search-dialog-title">
+    <div class="search-dialog-head">
+      <h2 id="search-dialog-title" class="sr-only">Search conversations</h2>
+      <span class="search-dialog-icon" data-icon="search"></span>
+      <input id="search-input" type="search" placeholder="Search conversations…" autocomplete="off" aria-label="Search conversations">
+      <button id="close-search" class="icon-btn" type="button" data-icon="x" aria-label="Close search"></button>
+    </div>
+    <div id="search-results" class="search-results" role="listbox" aria-label="Matching conversations"></div>
+    <div class="search-dialog-foot">
+      <span><kbd>↑↓</kbd> Navigate</span>
+      <span><kbd>Enter</kbd> Open</span>
+      <span><kbd>Esc</kbd> Close</span>
+    </div>
   </dialog>
+
+  <dialog id="confirm" class="confirm-dialog" aria-labelledby="confirm-title">
+    <header class="confirm-header">
+      <h2 id="confirm-title"></h2>
+      <button id="confirm-close" class="icon-btn" type="button" data-icon="x" aria-label="Close"></button>
+    </header>
+    <p id="confirm-text" class="confirm-text"></p>
+    <div id="confirm-input"></div>
+    <div class="form-actions confirm-actions">
+      <button id="confirm-cancel" class="btn secondary" type="button">Cancel</button>
+      <button id="confirm-ok" class="btn primary" type="button">Confirm</button>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>

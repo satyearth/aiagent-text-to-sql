@@ -1,28 +1,47 @@
 # Text-to-SQL design system
 
 ## Direction
-A quiet, distinctly data-oriented local SQL workspace. The interface makes the source, question, generated SQL, and returned result the primary objects. The desktop layout uses a 264 px sidebar, 64 px toolbar, and one 860 px conversation column shared by the empty state, answer stream, and composer. The sidebar becomes an off-canvas navigation panel at 760 px. Dialogs use the native browser top layer, with independent scrolling and consistent controls.
+A calm, editorial local SQL workspace derived from the finalized `AI-Agents-Design-System.figcraft` master file. Warm paper tones in light mode and warm obsidian in dark mode keep data, SQL, and results central without visual clutter.
+
+- Desktop (`>1024px`): 272 px sidebar, 76 px header, centered 740 px welcome workspace, 880 px conversation and result column, 52 px footer.
+- Tablet (`761–1024px`): off-canvas navigation drawer with toggle and `Text-to-SQL Agent` header.
+- Mobile (`≤760px`): 64 px header, full-width navigation drawer, compact composer actions, stacked suggestion rows, and full-width text KPI cards.
 
 ## Tokens
 | Role | Light | Dark |
 |---|---|---|
-| Workspace | #F9FAF9 | #151B18 |
-| Sidebar | #F0F3F1 | #101613 |
-| Surface | #FFFFFF | #1C2520 |
-| Text | #202A25 | #EDF3EE |
-| Muted | #52625A | #B0BFB5 |
-| Border | #DCE3DF | #34433A |
-| Primary | #245E48 | #86C5A2 |
+| Canvas | `#FAF9F6` | `#1D1E1B` |
+| Sidebar | `#F1F0EB` | `#171815` |
+| Surface | `#FFFFFF` | `#272824` |
+| Line | `#E2E1DA` | `#383934` |
+| Outline | `#DADAD2` | `#494B44` |
+| Field border | `#888980` | `#82867C` |
+| Ink | `#242421` | `#F4F3ED` |
+| Body | `#474942` | `#D4D5CC` |
+| Secondary | `#565B51` | `#C3C6BA` |
+| Muted | `#686A62` | `#ADAEA6` |
+| Primary | `#416B59` | `#A3CEB6` |
+| On primary | `#FFFFFF` | `#162D22` |
+| Tint | `#E2EBE4` | `#303F35` |
+| Selected | `#DFEBE1` | `#304339` |
+| Focus | `#256556` | `#9BE4C3` |
+| Danger | `#A23626` | `#FFAD98` |
+| Success | `#27654B` | `#9DDAB8` |
+| Warning | `#87501A` | `#F5BD81` |
+| Data series | `#447862` | `#93CBA9` |
+| Data muted | `#718F7E` | `#658976` |
+| Code keyword | `#6F4A86` | `#D6B6F1` |
 
-Use the local system UI font stack (Segoe UI Variable on Windows) and Cascadia Code or Consolas for SQL. Body text is 14 px; controls 12–14 px; the empty-state title is 37 px. Buttons use 8–9 px corner radii; result panels use 12 px; the composer uses 15 px. Color communicates action, selection, and status rather than decoration.
+## Typography & Assets
+All fonts are self-hosted under `web/fonts/` with zero external requests:
+- `Source Serif 4` (400) for the welcome heading (46 px / 56 px desktop, 34 px / 40 px mobile).
+- `Inter` (400–600) for interface chrome, tables, and prose.
+- `JetBrains Mono` (400–500) for numbered SQL blocks (14 px / 24 px).
+
+Icons are 24 px Lucide outline SVGs with a 1.5 px stroke. Charts in `visualization.py` share the same warm palette and peak-bar highlighting.
 
 ## Interaction
-- The same composer stays in place when a conversation starts; only the scroll area changes.
-- Data sources, provider configuration, and query modes are explicit. No external image, font, or script request is required.
-- Results use Table / Chart / SQL tabs. Scalar values appear in the result panel; details and validation remain expandable.
-- Use keyboard-native inputs, focus indicators, semantic tables, accessible icon buttons, and native dialogs.
-- Long labels truncate with a full title; wide tables and SQL scroll inside their own containers.
-- Show pending request status, recover interrupted turns, and preserve failed results for retry.
-- Theme and settings are persisted by the Python service. API secrets never enter the browser state payload.
-
-The frontend is plain HTML/CSS/JavaScript under `web/`; there are no framework-generated DOM overrides or frontend build steps.
+- Native `<dialog>` elements for Datasets, Settings, Search (`Ctrl+K`), and confirmations.
+- Keyboard shortcuts: `Alt+N` new chat, `Ctrl+K` search chats, `Ctrl+Enter` run pending SQL, `Enter` send, `Shift+Enter` newline, `Escape` dismiss.
+- Theme and workspace preferences persist via the FastAPI service; API keys stay server-side in `.env`.
+- Plain HTML/CSS/JavaScript under `web/` with no frontend build step.
