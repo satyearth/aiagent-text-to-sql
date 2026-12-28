@@ -184,15 +184,6 @@ class BoundedCache:
             self._items.clear()
             self._total_bytes = 0
 
-    def stats(self) -> dict:
-        with self._lock:
-            return {
-                "entries": len(self._items),
-                "bytes": self._total_bytes,
-                "hits": self.hits,
-                "misses": self.misses,
-            }
-
 
 QUERY_CACHE = BoundedCache()
 SCHEMA_CACHE = BoundedCache(max_entries=16, max_bytes=2 * 1024 * 1024)
@@ -316,7 +307,7 @@ def load_uploaded_files(uploaded_files, existing_names: set[str] | None = None) 
             df = _load_json_buffer(buffer)
             tables[deduplicate_name(clean_identifier(base_name, "dataset"), used_names)] = sanitize_dataframe(df)
         else:
-            raise ValueError(f"Unsupported file type for '{file.name}'. Use CSV, TSV, Excel (.xlsx), Parquet, or JSON.")
+            raise ValueError(f"Unsupported file type for '{file.name}'. Use CSV, TSV, Excel (.xlsx or .xls), Parquet, or JSON.")
 
     return tables
 

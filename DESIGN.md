@@ -33,7 +33,7 @@ A calm, editorial local SQL workspace derived from the finalized `AI-Agents-Desi
 | Code keyword | `#6F4A86` | `#D6B6F1` |
 
 ## Typography & Assets
-All fonts are self-hosted under `web/fonts/` with zero external requests:
+All fonts are self-hosted under `web/fonts/` with zero external requests (SIL OFL 1.1 notices in `web/fonts/LICENSES.txt`):
 - `Source Serif 4` (400) for the welcome heading (46 px / 56 px desktop, 34 px / 40 px mobile).
 - `Inter` (400–600) for interface chrome, tables, and prose.
 - `JetBrains Mono` (400–500) for numbered SQL blocks (14 px / 24 px).

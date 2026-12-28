@@ -43,16 +43,12 @@
   --selected: #DFEBE1;
   --highlight: #E6E6DF;
   --brand-pale: #89A894;
-  --brand-mid: #608873;
   --focus: #256556;
   --danger: #A23626;
   --danger-subtle: #FBECE6;
-  --warning: #87501A;
-  --warning-subtle: #FAF0E2;
   --success: #27654B;
   --success-subtle: #E3EFE6;
   --data-series: #447862;
-  --data-muted: #718F7E;
   --code-kw: #6F4A86;
   --code-str: #27654B;
   --code-num: #87501A;
@@ -102,16 +98,12 @@
   --selected: #304339;
   --highlight: #2C2E29;
   --brand-pale: #6D9B83;
-  --brand-mid: #88B79B;
   --focus: #9BE4C3;
   --danger: #FFAD98;
   --danger-subtle: #412922;
-  --warning: #F5BD81;
-  --warning-subtle: #3B2E1E;
   --success: #9DDAB8;
   --success-subtle: #243B30;
   --data-series: #93CBA9;
-  --data-muted: #658976;
   --code-kw: #D6B6F1;
   --code-str: #9DDAB8;
   --code-num: #F5BD81;
@@ -204,7 +196,7 @@ input::placeholder, textarea::placeholder {
   background: transparent;
 }
 
-h1, h2, h3, h4, p {
+h1, h2, h3, p {
   margin: 0;
 }
 
@@ -444,16 +436,6 @@ kbd {
   background: var(--highlight);
   border-color: var(--field-border);
   color: var(--ink);
-}
-
-.btn.ghost {
-  background: transparent;
-  color: var(--primary);
-  padding: 0 10px;
-  min-height: 40px;
-}
-.btn.ghost:hover:not(:disabled) {
-  background: var(--tint);
 }
 
 .btn.danger {
@@ -1810,11 +1792,6 @@ th.num, td.num {
   overflow-wrap: anywhere;
 }
 
-.alert-box.success {
-  background: var(--success-subtle);
-  color: var(--success);
-}
-
 .alert-box [data-icon] > svg {
   width: 20px;
   height: 20px;
@@ -2113,8 +2090,7 @@ dialog::backdrop {
 }
 
 .field input,
-.field select,
-.field textarea {
+.field select {
   width: 100%;
   min-height: 48px;
   padding: 0 16px;
@@ -2128,35 +2104,28 @@ dialog::backdrop {
   transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
 }
 
-.field select {
+.field select,
+.select-small {
   appearance: none;
-  padding-right: 42px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23565B51' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
+}
+
+.field select {
+  padding-right: 42px;
   background-position: right 14px center;
 }
 
-:root[data-theme="dark"] .field select {
+:root[data-theme="dark"] .field select,
+:root[data-theme="dark"] .select-small {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23C3C6BA' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
-.field textarea {
-  padding: 12px 16px;
-  min-height: 88px;
-  resize: vertical;
-}
-
 .field input:focus,
-.field select:focus,
-.field textarea:focus {
+.field select:focus {
   outline: none;
   border-color: var(--focus);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 22%, transparent);
-}
-
-.field.has-error input {
-  border-color: var(--danger);
-  color: var(--danger);
 }
 
 .field-control.has-toggle input {
@@ -2185,10 +2154,11 @@ dialog::backdrop {
 
 .select-small {
   height: 36px;
-  padding: 0 10px;
+  padding: 0 34px 0 12px;
+  background-position: right 10px center;
   border: 1px solid var(--outline);
   border-radius: var(--r-sm);
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--ink);
   font-size: 13px;
   max-width: 100%;

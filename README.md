@@ -4,17 +4,30 @@ A local AI-powered workspace that turns natural-language questions into validate
 
 ## Features
 
-- Auto and Generate SQL modes, safe read-only execution, and SQL correction.
-- CSV, TSV, Excel, JSON, Parquet; DuckDB, SQLite, PostgreSQL, MySQL, SQL Server.
+- Auto and Generate SQL modes, safe read-only execution, and automatic SQL correction.
+- CSV, TSV, Excel (`.xlsx`/`.xls`), JSON, and Parquet uploads; DuckDB, SQLite, PostgreSQL, MySQL, and SQL Server connections.
 - 14 local and cloud AI providers, model discovery, and saved configuration.
-- Conversation history, schema preview, business glossary, and query caching.
-- Interactive charts, result tables, SQL, CSV/Excel/HTML exports, and light/dark modes.
+- Conversation history with `Ctrl+K` search, schema preview, business glossary, and query caching.
+- Interactive charts, tabular results, numbered SQL blocks, CSV/Excel/SQL/HTML exports, and light/dark modes.
+- Responsive desktop, tablet, and mobile layouts with self-hosted typography and zero external font requests.
 
 ## Interface
 
-![Text-to-SQL workspace](docs/screenshots/chat-interface.png)
+![Welcome screen](docs/screenshots/welcome.png)
 
-![Query result (synthetic example)](docs/screenshots/query-results.png)
+![Query results table](docs/screenshots/query-results.png)
+
+| SQL view | Interactive chart |
+|---|---|
+| ![SQL view](docs/screenshots/sql-view.png) | ![Chart view](docs/screenshots/chart-view.png) |
+
+| Dark mode | Settings |
+|---|---|
+| ![Dark mode](docs/screenshots/dark-mode.png) | ![Settings](docs/screenshots/settings.png) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile.png" alt="Mobile layout" width="300">
+</p>
 
 ## Quick start
 
@@ -26,30 +39,32 @@ python -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open **http://127.0.0.1:8501**. Use `--port 8502` if the default port is occupied. On Linux/macOS, use `.venv/bin/python` instead.
-
-Already installed? Pull the latest changes, install the updated requirements in your existing virtual environment, and launch with `python app.py`. The old Streamlit launch command is no longer used.
+Open **http://127.0.0.1:8501**. Pass `--port 8502` if the default port is busy. On Linux/macOS, use `.venv/bin/python` instead.
 
 ## Usage
 
-1. Open Settings, select your provider, configure a model and save your API key.
-2. Upload data or connect a read-only database.
-3. Ask a question, then inspect results, charts, or generated SQL.
+1. Open **Provider & API**, pick a provider, set a model ID, and save your API key.
+2. Upload a dataset or connect a read-only database.
+3. Ask a question, then inspect the table, chart, or SQL output.
 
-Example: *Which products generated the most revenue last month?*
+Example: *Which regions earned the most in Q4 2025? Include order counts.*
 
 ## Providers
 
 NVIDIA NIM, OpenAI, Anthropic, Gemini, DeepSeek, Groq, OpenRouter, Mistral, xAI, Together AI, Hugging Face, Ollama, LM Studio, and custom OpenAI-compatible endpoints.
 
-Remote databases require their optional drivers: `psycopg[binary]`, `pymysql`, or `pyodbc`.
+Remote databases require optional drivers: `psycopg[binary]`, `pymysql`, or `pyodbc`.
 
 ## Privacy
 
-The server binds to loopback only. API keys are saved locally in plaintext `.env` (ignored by Git). Saved conversations and bounded results are stored in `.analyst_state.json`. Uploaded data is in memory; reconnect after restarting. Questions and enabled context are sent to the selected AI provider. Samples and result sharing are off by default. Use read-only database credentials. SQL generated for a previous connection must be regenerated before execution on a new source.
+The server binds to loopback only. API keys are stored locally in plaintext `.env` (git-ignored) and never sent back to the browser. Conversations and bounded results live in `.analyst_state.json`; uploaded files stay in memory and need to be reconnected after a restart. Questions and enabled context are sent to the configured AI provider, while sample values and result rows stay off by default. Use read-only database credentials.
+
+## Fonts & licenses
+
+Bundled webfonts (`Inter`, `Source Serif 4`, and `JetBrains Mono`) are served locally under `web/fonts/` under the SIL Open Font License 1.1. See [web/fonts/LICENSES.txt](web/fonts/LICENSES.txt).
 
 ## Stack
 
 Python · FastAPI · DuckDB · SQLGlot · Pandas · Plotly · HTML/CSS/JavaScript
 
-Run regression tests: `python -m unittest test_regression -q`.
+Run tests: `python -m unittest test_regression -q`.

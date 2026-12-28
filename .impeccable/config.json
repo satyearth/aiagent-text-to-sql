@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-27T23:07:36.661Z",
+        "reason": "Explicitly mandated by finalized FigCraft master design system (AI-Agents-Design-System.figcraft)"
+      }
+    ]
+  }
+}

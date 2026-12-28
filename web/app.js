@@ -988,7 +988,7 @@ function field(label, value = "", opts = {}) {
   const l = el("label", "field");
   l.append(el("span", "field-label", label));
   const control = el("div", "field-control" + (opts.reveal ? " has-toggle" : ""));
-  const input = el(opts.type === "select" ? "select" : opts.type === "textarea" ? "textarea" : "input");
+  const input = el(opts.type === "select" ? "select" : "input");
   if (opts.type === "select") {
     for (const entry of opts.options || []) {
       const [id, txt] = Array.isArray(entry) ? entry : [entry, entry];
@@ -996,7 +996,7 @@ function field(label, value = "", opts = {}) {
       o.value = id;
       input.append(o);
     }
-  } else if (opts.type !== "textarea") {
+  } else {
     input.type = opts.type || "text";
   }
   if (opts.placeholder) input.placeholder = opts.placeholder;

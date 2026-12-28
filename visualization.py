@@ -3,30 +3,11 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
-SUPPORTED_CHART_TYPES = [
-    "Auto",
-    "Bar",
-    "Horizontal Bar",
-    "Grouped Bar",
-    "Stacked Bar",
-    "Line",
-    "Area",
-    "Pie",
-    "Donut",
-    "Scatter",
-    "Histogram",
-    "Box",
-    "Heatmap",
-]
-
 # FigCraft master design system palette; peak bar uses primary sage, peers use muted sage.
 ACCENT_PRIMARY_LIGHT = "#416B59"
 ACCENT_PRIMARY_DARK = "#A3CEB6"
 ACCENT_MUTED_LIGHT = "#718F7E"
 ACCENT_MUTED_DARK = "#658976"
-ACCENT_BLUE = "#3B6B8C"
-ACCENT_ORANGE = "#B8733B"
-ACCENT_TEAL = "#447862"
 
 PALETTE_DARK = {
     "bg": "#272824",

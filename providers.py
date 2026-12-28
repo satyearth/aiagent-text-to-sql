@@ -1,4 +1,3 @@
-import hashlib
 import os
 import re
 from pathlib import Path
@@ -167,8 +166,6 @@ PROVIDERS: dict[str, dict] = {
     },
 }
 
-PROVIDER_IDS = list(PROVIDERS.keys())
-
 _NON_CHAT_TOKENS = re.compile(
     r"(?:^|[-_/.])("
     r"embed|embedqa|embeddings|rerank|reranker|rerankqa|retriever|nemoretriever|"
@@ -221,24 +218,12 @@ def redact_secrets(text: str, extra_secret: str = "") -> str:
     return cleaned
 
 
-def key_fingerprint(key: str) -> str:
-    """Hash a key string so cache invalidation never stores an extra plaintext copy."""
-    return hashlib.sha256(key.strip().encode("utf-8")).hexdigest() if key and key.strip() else ""
-
-
 def _env_values() -> dict[str, str | None]:
     return dotenv_values(ENV_PATH) if ENV_PATH.exists() else {}
 
 
 def get_env_value(var_name: str, default: str = "") -> str:
     return (os.environ.get(var_name) or _env_values().get(var_name) or default).strip()
-
-
-def has_saved_env_value(var_name: str) -> bool:
-    if not var_name:
-        return False
-    val = _env_values().get(var_name)
-    return bool(val and val.strip())
 
 
 def save_env_value(var_name: str, value: str) -> None:
@@ -300,10 +285,7 @@ def get_provider_base_url(provider_id: str) -> str:
 
 def get_provider_saved_model(provider_id: str) -> str:
     spec = get_provider_spec(provider_id)
-    val = get_env_value(spec["model_env"], "")
-    if not val and provider_id == "nvidia":
-        val = get_env_value("NVIDIA_MODEL", "")
-    return val
+    return get_env_value(spec["model_env"], "")
 
 
 def save_active_selection(provider_id: str, model: str = "") -> None:

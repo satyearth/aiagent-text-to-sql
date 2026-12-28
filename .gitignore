@@ -38,3 +38,4 @@ exports/
 .DS_Store
 Thumbs.db
 .analyst_state.json.tmp
+.impeccable/hook.cache.json
