@@ -1,35 +1,25 @@
 # Text-to-SQL Agent
 
-A local AI-powered workspace that turns natural-language questions into validated SQL, query results, and interactive charts.
+A local-first AI agent that turns natural-language questions into validated SQL, query results, and interactive charts.
 
 ## Features
 
-- Auto and Generate SQL modes, safe read-only execution, and automatic SQL correction.
-- CSV, TSV, Excel (`.xlsx`/`.xls`), JSON, and Parquet uploads; DuckDB, SQLite, PostgreSQL, MySQL, and SQL Server connections.
-- 14 local and cloud AI providers, model discovery, and saved configuration.
-- Conversation history with `Ctrl+K` search, schema preview, business glossary, and query caching.
-- Interactive charts, tabular results, numbered SQL blocks, CSV/Excel/SQL/HTML exports, and light/dark modes.
-- Responsive desktop, tablet, and mobile layouts with self-hosted typography and zero external font requests.
+- Generate and execute read-only SQL with automatic correction.
+- Import CSV, TSV, Excel, JSON, and Parquet files.
+- Connect DuckDB, SQLite, PostgreSQL, MySQL, and SQL Server databases.
+- Explore schema, query history, business glossary, and cached results.
+- Visualize results and export CSV, Excel, SQL, or HTML.
+- Connect 14 AI providers with model discovery and saved configuration.
 
-## Interface
+## Screenshots
 
 ![Welcome screen](docs/screenshots/welcome.png)
 
-![Query results table](docs/screenshots/query-results.png)
+![Query results](docs/screenshots/query-results.png)
 
-| SQL view | Interactive chart |
-|---|---|
-| ![SQL view](docs/screenshots/sql-view.png) | ![Chart view](docs/screenshots/chart-view.png) |
+![Interactive chart](docs/screenshots/chart-view.png)
 
-| Dark mode | Settings |
-|---|---|
-| ![Dark mode](docs/screenshots/dark-mode.png) | ![Settings](docs/screenshots/settings.png) |
-
-<p align="center">
-  <img src="docs/screenshots/mobile.png" alt="Mobile layout" width="300">
-</p>
-
-## Quick start
+## Quick Start
 
 ```powershell
 git clone https://github.com/satyearth/aiagent-text-to-sql.git
@@ -39,32 +29,36 @@ python -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open **http://127.0.0.1:8501**. Pass `--port 8502` if the default port is busy. On Linux/macOS, use `.venv/bin/python` instead.
-
-## Usage
-
-1. Open **Provider & API**, pick a provider, set a model ID, and save your API key.
-2. Upload a dataset or connect a read-only database.
-3. Ask a question, then inspect the table, chart, or SQL output.
-
-Example: *Which regions earned the most in Q4 2025? Include order counts.*
-
-## Providers
-
-NVIDIA NIM, OpenAI, Anthropic, Gemini, DeepSeek, Groq, OpenRouter, Mistral, xAI, Together AI, Hugging Face, Ollama, LM Studio, and custom OpenAI-compatible endpoints.
+Open [http://127.0.0.1:8501](http://127.0.0.1:8501). Press Ctrl+C to stop the server. Use `--port 8502` if the default port is busy. On Linux/macOS, use `.venv/bin/python` instead.
 
 Remote databases require optional drivers: `psycopg[binary]`, `pymysql`, or `pyodbc`.
 
-## Privacy
+## Usage
 
-The server binds to loopback only. API keys are stored locally in plaintext `.env` (git-ignored) and never sent back to the browser. Conversations and bounded results live in `.analyst_state.json`; uploaded files stay in memory and need to be reconnected after a restart. Questions and enabled context are sent to the configured AI provider, while sample values and result rows stay off by default. Use read-only database credentials.
+1. Open **Provider & API**, choose a provider and model, and save the API key if required.
+2. Upload a dataset or connect a read-only database.
+3. Ask a question using Auto or Generate SQL mode.
+4. Review the generated SQL, table, and chart, then export the results.
 
-## Fonts & licenses
+Example: *Which regions earned the most in Q4 2025? Include order counts.*
 
-Bundled webfonts (`Inter`, `Source Serif 4`, and `JetBrains Mono`) are served locally under `web/fonts/` under the SIL Open Font License 1.1. See [web/fonts/LICENSES.txt](web/fonts/LICENSES.txt).
+## AI Providers
 
-## Stack
+OpenAI, Anthropic, Google Gemini, NVIDIA NIM, DeepSeek, xAI, Groq, Mistral, OpenRouter, Together AI, Hugging Face, Ollama, LM Studio, and custom OpenAI-compatible endpoints.
+
+Configure the provider and model in **Provider & API**. Use model discovery where available.
+
+## Technology Stack
 
 Python · FastAPI · DuckDB · SQLGlot · Pandas · Plotly · HTML/CSS/JavaScript
 
-Run tests: `python -m unittest test_regression -q`.
+## Privacy and Security
+
+The server binds to loopback only. API keys are saved in a Git-ignored plaintext `.env` file and are not sent back to the browser. Conversations and bounded results are stored locally; uploaded files stay in memory. Questions and enabled context go to the selected AI provider, with sample values and result rows off by default. Use read-only database credentials.
+
+## Documentation
+
+- [Design system](DESIGN.md)
+- [Font licenses](web/fonts/LICENSES.txt)
+
+Run regression tests with `python -m unittest test_regression -q`.
